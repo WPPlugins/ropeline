@@ -1,0 +1,50 @@
+<?php
+/**
+ * Plugin Name:       Ropeline
+ * Plugin URI:        https://getropeline.com
+ * Description:       The velvet rope for your login. Stops password-guessing bots, refuses leaked passwords and hides your usernames, without locking out real people.
+ * Version:           0.3.3
+ * Requires at least: 6.5
+ * Requires PHP:      7.4
+ * Author:            Ropeline
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       ropeline
+ * WC requires at least: 8.5
+ * WC tested up to:   11.1
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'ROPELINE_VERSION', '0.3.3' );
+define( 'ROPELINE_FILE', __FILE__ );
+define( 'ROPELINE_DIR', plugin_dir_path( __FILE__ ) );
+define( 'ROPELINE_URL', plugin_dir_url( __FILE__ ) );
+
+require_once ROPELINE_DIR . 'includes/class-ropeline-settings.php';
+require_once ROPELINE_DIR . 'includes/class-ropeline-log.php';
+require_once ROPELINE_DIR . 'includes/class-ropeline-limiter.php';
+require_once ROPELINE_DIR . 'includes/class-ropeline-plugin.php';
+require_once ROPELINE_DIR . 'includes/class-ropeline-human.php';
+require_once ROPELINE_DIR . 'includes/class-ropeline-login-shield.php';
+require_once ROPELINE_DIR . 'includes/class-ropeline-glance.php';
+if ( is_admin() ) {
+	require_once ROPELINE_DIR . 'includes/class-ropeline-admin.php';
+}
+
+register_activation_hook( __FILE__, array( 'Ropeline_Plugin', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'Ropeline_Plugin', 'deactivate' ) );
+
+add_action( 'plugins_loaded', array( 'Ropeline_Plugin', 'boot' ) );
+
+// Ropeline only reads and writes orders through WooCommerce's own order methods, so it works with
+// WooCommerce's order tables (HPOS) and the checkout block.
+add_action(
+	'before_woocommerce_init',
+	function () {
+		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', ROPELINE_FILE, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', ROPELINE_FILE, true );
+		}
+	}
+);

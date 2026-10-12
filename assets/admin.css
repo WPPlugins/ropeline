@@ -1,0 +1,106 @@
+/* Ropeline admin screens. Uses wp-admin's own fonts; brand colours only for status. */
+.ropeline .ropeline-banner {
+	margin: 16px 0 8px;
+	padding: 12px 16px;
+	border-radius: 6px;
+	border-left: 4px solid;
+	background: #fff;
+	max-width: 1080px;
+}
+.ropeline .ropeline-banner--learning { border-color: #b8860b; background: #fdf6e3; }
+.ropeline .ropeline-banner--live { border-color: #1d7149; background: #e9f5ee; }
+
+.ropeline .ropeline-doors {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: 12px;
+	max-width: 1080px;
+}
+.ropeline .ropeline-door {
+	display: grid;
+	gap: 2px;
+	padding: 14px 16px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+.ropeline .ropeline-door__label {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: #646970;
+}
+.ropeline .ropeline-door__n { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ropeline .ropeline-door__sub { color: #646970; font-size: 12px; }
+
+.ropeline .ropeline-empty { color: #646970; }
+.ropeline .ropeline-log { max-width: 1100px; }
+.ropeline .ropeline-log td { vertical-align: middle; }
+.ropeline .ropeline-log form { margin: 0; }
+
+.ropeline .ropeline-chip {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.ropeline .ropeline-chip--blocked { background: #f8e3e7; color: #a3233a; }
+.ropeline .ropeline-chip--watched { background: #fdf6e3; color: #8a6116; }
+.ropeline .ropeline-chip--allowed { background: #e2f1e9; color: #1d7149; }
+.ropeline .ropeline-chip--verified { background: #e8eefc; color: #2c4fa8; }
+.ropeline .ropeline-allowed { color: #1d7149; font-weight: 600; }
+.ropeline .ropeline-banner--attack { border-color: #a3233a; background: #fbecef; }
+.ropeline .ropeline-banner--attack form { margin-left: 8px; }
+.ropeline .ropeline-banner--learning form { margin-left: 8px; }
+
+.ropeline .ropeline-meter {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 40px;
+	align-items: flex-end;
+	max-width: 1080px;
+	margin: 12px 0 4px;
+	padding: 16px 20px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+.ropeline .ropeline-meter > div { display: grid; gap: 2px; }
+.ropeline .ropeline-meter__label {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: #646970;
+}
+.ropeline .ropeline-meter__n { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; color: #1d7149; }
+.ropeline .ropeline-meter__note { flex-basis: 100%; margin: 0; color: #646970; font-size: 12px; }
+
+.ropeline .ropeline-hits {
+	margin-left: 6px;
+	padding: 0 6px;
+	border-radius: 4px;
+	background: #f0f0f1;
+	color: #50575e;
+	font-size: 11px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.ropeline .ropeline-inline { display: inline-block; margin: 0; }
+.ropeline .ropeline-leaked { max-width: 1080px; padding: 10px 14px; border-left: 4px solid #b8860b; background: #fdf6e3; }
+.ropeline .ropeline-allowlist { max-width: 500px; }
+.ropeline .ropeline-allowlist td { vertical-align: middle; }
+.ropeline .ropeline-log td:first-child,
+.ropeline .ropeline-log td:nth-child(4) { white-space: nowrap; }
+.ropeline .ropeline-network { max-width: 1080px; padding: 10px 14px; border-left: 4px solid #2c4fa8; background: #e8eefc; }
+.ropeline .ropeline-unlock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 1100px; margin: 0 0 12px; }
+.ropeline .ropeline-unlock label { font-weight: 600; }
+.ropeline .ropeline-log td form + form { margin-left: 4px; }
+.ropeline-pro-teaser{max-width:1080px;margin:16px 0;padding:4px 16px 8px;background:#fff;border-left:4px solid #e0315f}
+.ropeline-pro-teaser h2{margin:12px 0 4px}
+.ropeline-pro-teaser ul{list-style:disc;margin:4px 0 8px 20px}
+.ropeline-pro-teaser li{margin:2px 0}
+.ropeline-start{margin:0 0 12px;padding:2px 14px;background:#fdf6e3;border-left:4px solid #b8860b}

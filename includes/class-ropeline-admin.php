@@ -1,0 +1,736 @@
+<?php
+/**
+ * Admin screens: Overview (what Ropeline saw) and Settings.
+ *
+ * @package Ropeline
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The Ropeline menu in wp-admin.
+ */
+class Ropeline_Admin {
+
+	const CAP  = 'manage_options';
+	const SLUG = 'ropeline';
+
+	/**
+	 * Hooks.
+	 */
+	public static function init() {
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
+		add_action( 'admin_post_ropeline_allow', array( __CLASS__, 'handle_allow' ) );
+		add_action( 'admin_post_ropeline_unallow', array( __CLASS__, 'handle_unallow' ) );
+		add_action( 'admin_post_ropeline_trust_proxy', array( __CLASS__, 'handle_trust_proxy' ) );
+		add_action( 'admin_post_ropeline_unlock', array( __CLASS__, 'handle_unlock' ) );
+		add_action( 'admin_post_ropeline_dismiss_proxy', array( __CLASS__, 'handle_dismiss_proxy' ) );
+		add_action( 'admin_post_ropeline_go_live', array( __CLASS__, 'handle_go_live' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'admin_init', array( __CLASS__, 'privacy_text' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( ROPELINE_FILE ), array( __CLASS__, 'action_links' ) );
+	}
+
+	/**
+	 * Menu and sub-pages.
+	 */
+	public static function menu() {
+		add_menu_page( __( 'Ropeline', 'ropeline' ), __( 'Ropeline', 'ropeline' ), self::CAP, self::SLUG, array( __CLASS__, 'overview_page' ), self::icon(), 81 );
+		add_submenu_page( self::SLUG, __( 'Ropeline overview', 'ropeline' ), __( 'Overview', 'ropeline' ), self::CAP, self::SLUG, array( __CLASS__, 'overview_page' ) );
+		add_submenu_page( self::SLUG, __( 'Ropeline settings', 'ropeline' ), __( 'Settings', 'ropeline' ), self::CAP, self::SLUG . '-settings', array( __CLASS__, 'settings_page' ) );
+	}
+
+	/**
+	 * Menu icon: the velvet rope between two posts. WordPress recolours it to match the admin theme.
+	 *
+	 * @return string
+	 */
+	private static function icon() {
+		$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="black">'
+			. '<circle cx="3" cy="4.4" r="1.6"/><rect x="2.2" y="5.6" width="1.6" height="10"/><rect x="1" y="15.6" width="4" height="1.6" rx=".5"/>'
+			. '<circle cx="17" cy="4.4" r="1.6"/><rect x="16.2" y="5.6" width="1.6" height="10"/><rect x="15" y="15.6" width="4" height="1.6" rx=".5"/></g>'
+			. '<path d="M3.8 7.2c2.6 4.6 9.8 4.6 12.4 0" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round"/></svg>';
+		return 'data:image/svg+xml;base64,' . Ropeline_Plugin::to_base64( $svg, SODIUM_BASE64_VARIANT_ORIGINAL );
+	}
+
+	/**
+	 * Registers the settings option so options.php can save it.
+	 */
+	public static function register_settings() {
+		register_setting(
+			'ropeline',
+			Ropeline_Settings::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( 'Ropeline_Settings', 'sanitize' ),
+				'default'           => Ropeline_Settings::defaults(),
+			)
+		);
+	}
+
+	/**
+	 * Suggested wording for the site's privacy policy, under Settings > Privacy > Policy Guide.
+	 */
+	public static function privacy_text() {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+			return;
+		}
+		$paragraphs = array(
+			__( 'This site uses Ropeline to protect accounts from bots.', 'ropeline' ),
+			__( 'When you log in, create an account or reset a password, Ropeline may record your IP address, the time, and what happened (for example, a failed login and the username that was tried). These records are kept for 30 days and used only to stop attacks.', 'ropeline' ),
+			__( 'When you log in, Ropeline sets a cookie named ropeline_device_ followed by your user number. It holds a timestamp and a signature, lasts a year, and lets you keep logging in from this browser if your account is ever under attack.', 'ropeline' ),
+		);
+		/**
+		 * Lets add-ons add to the suggested privacy policy wording.
+		 *
+		 * @param string[] $paragraphs Plain-text paragraphs.
+		 */
+		$paragraphs = (array) apply_filters( 'ropeline_privacy_paragraphs', $paragraphs );
+		wp_add_privacy_policy_content( 'Ropeline', '<p>' . implode( '</p><p>', array_map( 'esc_html', $paragraphs ) ) . '</p>' );
+	}
+
+	/**
+	 * Styles, only on Ropeline's own screens.
+	 *
+	 * @param string $hook Current admin page.
+	 */
+	public static function assets( $hook ) {
+		if ( in_array( $hook, array( 'toplevel_page_ropeline', 'ropeline_page_ropeline-settings' ), true ) ) {
+			wp_enqueue_style( 'ropeline-admin', ROPELINE_URL . 'assets/admin.css', array(), ROPELINE_VERSION );
+		}
+	}
+
+	/**
+	 * "Settings" link on the Plugins screen.
+	 *
+	 * @param array $links Existing links.
+	 * @return array
+	 */
+	public static function action_links( $links ) {
+		$url = admin_url( 'admin.php?page=' . self::SLUG . '-settings' );
+		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'ropeline' ) . '</a>' );
+		return $links;
+	}
+
+	/**
+	 * Door names as the owner sees them.
+	 *
+	 * @return array
+	 */
+	private static function doors() {
+		/**
+		 * Doors shown on the Overview. Ropeline Pro adds the ones it guards.
+		 *
+		 * @param array $doors Key => label.
+		 */
+		return (array) apply_filters( 'ropeline_doors', array( 'login' => __( 'Login', 'ropeline' ) ) );
+	}
+
+	/**
+	 * Label for what Ropeline did.
+	 *
+	 * @param string $action Stored action.
+	 * @return string
+	 */
+	private static function action_label( $action ) {
+		$labels = array(
+			'blocked'  => __( 'Stopped', 'ropeline' ),
+			'watched'  => __( 'Watched', 'ropeline' ),
+			'allowed'  => __( 'Let in', 'ropeline' ),
+			'verified' => __( 'Verified', 'ropeline' ),
+		);
+		return isset( $labels[ $action ] ) ? $labels[ $action ] : $action;
+	}
+
+	/**
+	 * Overview: money saved, status, last 7 days per door, recent activity.
+	 */
+	public static function overview_page() {
+		if ( ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$doors  = self::doors();
+		$counts = Ropeline_Log::counts( 7 );
+		$events = Ropeline_Log::recent( 50 );
+		?>
+		<div class="wrap ropeline">
+			<h1><?php esc_html_e( 'Ropeline', 'ropeline' ); ?></h1>
+			<?php self::notices(); ?>
+			<?php self::proxy_notice(); ?>
+			<?php do_action( 'ropeline_overview_top' ); ?>
+			<?php self::card_testing_banner(); ?>
+			<?php self::status_banner(); ?>
+			<?php
+			if ( has_action( 'ropeline_meter' ) ) {
+				do_action( 'ropeline_meter' );
+			} else {
+				self::meter();
+			}
+			?>
+
+			<h2><?php esc_html_e( 'Last 7 days', 'ropeline' ); ?></h2>
+			<div class="ropeline-doors">
+				<?php
+				foreach ( $doors as $key => $label ) :
+					$c = isset( $counts[ $key ] ) ? $counts[ $key ] : array();
+					if ( 'agent' === $key ) {
+						$big = isset( $c['verified'] ) ? $c['verified'] : 0;
+						/* translators: %s: number of fakes */
+						$sub = sprintf( __( 'verified · %s fakes caught', 'ropeline' ), number_format_i18n( isset( $c['watched'] ) ? $c['watched'] : 0 ) );
+					} else {
+						$stopped = isset( $c['blocked'] ) ? $c['blocked'] : 0;
+						$watched = isset( $c['watched'] ) ? $c['watched'] : 0;
+						$big     = $stopped + $watched;
+						/* translators: 1: number stopped, 2: number watched */
+						$sub = sprintf( __( '%1$s stopped · %2$s watched', 'ropeline' ), number_format_i18n( $stopped ), number_format_i18n( $watched ) );
+					}
+					?>
+					<div class="ropeline-door">
+						<span class="ropeline-door__label"><?php echo esc_html( $label ); ?></span>
+						<strong class="ropeline-door__n"><?php echo esc_html( number_format_i18n( $big ) ); ?></strong>
+						<span class="ropeline-door__sub"><?php echo esc_html( $sub ); ?></span>
+					</div>
+				<?php endforeach; ?>
+			</div>
+
+			<?php do_action( 'ropeline_overview_notes' ); ?>
+
+			<?php self::pro_teaser(); ?>
+
+			<h2><?php esc_html_e( 'Activity', 'ropeline' ); ?></h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ropeline-unlock">
+				<input type="hidden" name="action" value="ropeline_unlock">
+				<?php wp_nonce_field( 'ropeline_unlock' ); ?>
+				<label for="ropeline-unlock-who"><?php esc_html_e( 'A customer cannot get in?', 'ropeline' ); ?></label>
+				<input id="ropeline-unlock-who" type="text" name="who" class="regular-text" placeholder="<?php esc_attr_e( 'Their email address or IP address', 'ropeline' ); ?>">
+				<button type="submit" class="button"><?php esc_html_e( 'Unlock', 'ropeline' ); ?></button>
+				<span class="description"><?php esc_html_e( 'Lifts their lockouts once. It does not trust them for good.', 'ropeline' ); ?></span>
+			</form>
+			<?php if ( empty( $events ) ) : ?>
+				<p class="ropeline-empty"><?php esc_html_e( 'Nothing yet. When a login fails or a bot knocks, it shows up here.', 'ropeline' ); ?></p>
+			<?php else : ?>
+				<table class="widefat striped ropeline-log">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'When', 'ropeline' ); ?></th>
+							<th><?php esc_html_e( 'Door', 'ropeline' ); ?></th>
+							<th><?php esc_html_e( 'What happened', 'ropeline' ); ?></th>
+							<th><?php esc_html_e( 'Address', 'ropeline' ); ?></th>
+							<th><?php esc_html_e( 'Ropeline', 'ropeline' ); ?></th>
+							<th><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'ropeline' ); ?></span></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $events as $event ) : ?>
+							<tr>
+								<td>
+									<?php
+									/* translators: %s: time since the event, like "5 mins" */
+									echo esc_html( sprintf( __( '%s ago', 'ropeline' ), human_time_diff( strtotime( $event->created_at . ' UTC' ) ) ) );
+									?>
+								</td>
+								<td><?php echo esc_html( isset( $doors[ $event->door ] ) ? $doors[ $event->door ] : $event->door ); ?></td>
+								<td>
+									<?php echo esc_html( $event->reason ); ?>
+									<?php if ( (int) $event->hits > 1 ) : ?>
+										<span class="ropeline-hits" title="<?php esc_attr_e( 'Times this happened within 10 minutes', 'ropeline' ); ?>">&times;<?php echo esc_html( number_format_i18n( (int) $event->hits ) ); ?></span>
+									<?php endif; ?>
+								</td>
+								<td><?php echo '' !== $event->ip ? '<code>' . esc_html( $event->ip ) . '</code>' : '&mdash;'; ?></td>
+								<td><span class="ropeline-chip ropeline-chip--<?php echo esc_attr( $event->action ); ?>"><?php echo esc_html( self::action_label( $event->action ) ); ?></span></td>
+								<td>
+									<?php
+									if ( 'blocked' === $event->action && '' !== $event->ip && ! Ropeline_Plugin::is_allowlisted( $event->ip ) ) {
+										self::post_button( 'ropeline_unlock', __( 'Unlock', 'ropeline' ), array( 'who' => $event->ip ) );
+									}
+									self::allow_control( $event->ip );
+									?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The meter: bots stopped since Ropeline started.
+	 */
+	private static function meter() {
+		$totals  = Ropeline_Log::totals();
+		$stopped = 0;
+		foreach ( array( 'login', 'signup', 'checkout', 'form' ) as $door ) {
+			$stopped += isset( $totals[ $door ] ) ? (int) $totals[ $door ] : 0;
+		}
+		$since = ! empty( $totals['since'] ) ? (int) $totals['since'] : (int) get_option( 'ropeline_installed_at', time() );
+		?>
+		<div class="ropeline-meter">
+			<div>
+				<span class="ropeline-meter__label"><?php esc_html_e( 'Bots stopped', 'ropeline' ); ?></span>
+				<strong class="ropeline-meter__n"><?php echo esc_html( number_format_i18n( $stopped ) ); ?></strong>
+			</div>
+			<p class="ropeline-meter__note">
+				<?php
+				/* translators: %s: date */
+				echo esc_html( sprintf( __( 'Since %s.', 'ropeline' ), wp_date( get_option( 'date_format' ), $since ) ) );
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Warns when the site seems to sit behind a proxy Ropeline does not trust yet, because then
+	 * every visitor would look like the proxy and one lockout would hit everyone.
+	 */
+	private static function proxy_notice() {
+		$hint = Ropeline_Plugin::proxy_hint();
+		if ( ! $hint ) {
+			return;
+		}
+		if ( $hint['private'] ) {
+			?>
+			<div class="ropeline-banner ropeline-banner--attack">
+				<strong><?php esc_html_e( 'Your site looks like it is behind a proxy or load balancer.', 'ropeline' ); ?></strong>
+				<?php
+				/* translators: %s: an IP address */
+				echo esc_html( sprintf( __( 'Every visitor reaches WordPress from %s, so Ropeline cannot tell them apart. If that address is your host\'s load balancer, trust it so Ropeline uses each visitor\'s real address.', 'ropeline' ), $hint['remote'] ) );
+				?>
+				<?php self::post_button( 'ropeline_trust_proxy', __( 'Trust this proxy', 'ropeline' ), array( 'ip' => $hint['remote'] ) ); ?>
+			</div>
+			<?php
+			return;
+		}
+		if ( get_option( 'ropeline_proxy_dismissed' ) === $hint['remote'] ) {
+			return;
+		}
+		?>
+		<div class="ropeline-banner ropeline-banner--learning">
+			<strong><?php esc_html_e( 'Is your site behind a CDN or firewall service?', 'ropeline' ); ?></strong>
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: 1: an IP address, 2: a header name, 3: an IP address */
+					__( 'Your visit reached WordPress from %1$s, but its %2$s header says it started at %3$s. If you use a service like Sucuri or QUIC.cloud, trust it so Ropeline sees each visitor\'s real address; otherwise every visitor looks the same. If you do not use one, ignore this.', 'ropeline' ),
+					$hint['remote'],
+					$hint['header'],
+					$hint['claimed']
+				)
+			);
+			?>
+			<?php self::post_button( 'ropeline_trust_proxy', __( 'Trust this proxy', 'ropeline' ), array( 'ip' => $hint['remote'] ) ); ?>
+			<?php self::post_button( 'ropeline_dismiss_proxy', __( 'Ignore', 'ropeline' ), array( 'ip' => $hint['remote'] ) ); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Hides the CDN question for one address.
+	 */
+	public static function handle_dismiss_proxy() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_dismiss_proxy' );
+		$ip = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
+		if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			update_option( 'ropeline_proxy_dismissed', $ip, false );
+		}
+		self::back( 'overview', 'proxy_dismissed' );
+	}
+
+	/**
+	 * Lifts lockouts for one customer, once.
+	 */
+	public static function handle_unlock() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_unlock' );
+		$who = isset( $_POST['who'] ) ? sanitize_text_field( wp_unslash( $_POST['who'] ) ) : '';
+		if ( Ropeline_Plugin::unlock( $who ) ) {
+			self::back( 'overview', 'unlocked', $who );
+		}
+		self::back( 'overview', 'bad_unlock' );
+	}
+
+	/**
+	 * Adds the connecting proxy to the trusted list.
+	 */
+	public static function handle_trust_proxy() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_trust_proxy' );
+		$ip = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
+		if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			self::back( 'overview', 'bad_ip' );
+		}
+		$settings                    = Ropeline_Settings::all();
+		$settings['trusted_proxies'] = Ropeline_Settings::clean_proxies( array_merge( (array) $settings['trusted_proxies'], array( $ip ) ) );
+		update_option( Ropeline_Settings::OPTION, $settings );
+		self::back( 'overview', 'proxy_trusted', $ip );
+	}
+
+	/**
+	 * Learning mode or live, in one line.
+	 */
+	private static function status_banner() {
+		if ( Ropeline_Settings::is_learning() ) {
+			if ( 'on' === Ropeline_Settings::get( 'learning' ) ) {
+				$title = __( 'Learning mode is on.', 'ropeline' );
+			} else {
+				$left = Ropeline_Settings::learning_seconds_left();
+				/* translators: %s: time left, like "6 days" */
+				$title = sprintf( __( 'Learning mode: %s left.', 'ropeline' ), human_time_diff( time(), time() + $left ) );
+			}
+			$text  = __( 'Ropeline is watching and recording, but not blocking anyone yet. Check what it would stop below.', 'ropeline' );
+			$class = 'ropeline-banner--learning';
+		} else {
+			$title = __( 'Ropeline is on.', 'ropeline' );
+			$text  = __( 'Bots get stopped at the doors you turned on in Settings.', 'ropeline' );
+			$class = 'ropeline-banner--live';
+		}
+		printf( '<div class="ropeline-banner %s"><strong>%s</strong> %s', esc_attr( $class ), esc_html( $title ), esc_html( $text ) );
+		if ( Ropeline_Settings::is_learning() ) {
+			self::post_button( 'ropeline_go_live', __( 'Start blocking now', 'ropeline' ) );
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * A warning when WooCommerce's failed payments look like card testing and nothing guards checkout.
+	 */
+	private static function card_testing_banner() {
+		if ( ! Ropeline_Glance::card_testing_suspected() ) {
+			return;
+		}
+		$failed = Ropeline_Glance::failed_payments();
+		?>
+		<div class="ropeline-banner ropeline-banner--attack">
+			<strong>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: %s: number of failed payments */
+						_n( '%s failed payment in the last 24 hours.', '%s failed payments in the last 24 hours.', $failed, 'ropeline' ),
+						number_format_i18n( $failed )
+					)
+				);
+				?>
+			</strong>
+			<?php esc_html_e( 'A burst like this is often card testing: bots trying stolen cards on your checkout. Don\'t ship orders that look odd, and turn on your payment provider\'s fraud rules.', 'ropeline' ); ?>
+			<a href="https://getropeline.com/card-testing" target="_blank" rel="noopener"><?php esc_html_e( 'What to do now', 'ropeline' ); ?></a>
+			&middot;
+			<a href="https://getropeline.com/checkout?plan=store" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro stops it automatically (14 days free)', 'ropeline' ); ?></a>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Ends learning mode now.
+	 */
+	public static function handle_go_live() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_go_live' );
+		$settings             = get_option( Ropeline_Settings::OPTION, array() );
+		$settings             = is_array( $settings ) ? $settings : array();
+		$settings['learning'] = 'off';
+		update_option( Ropeline_Settings::OPTION, $settings );
+		self::back( 'overview', 'live' );
+	}
+
+	/**
+	 * "Always let in" button for one address.
+	 *
+	 * @param string $ip Address from the log.
+	 */
+	private static function allow_control( $ip ) {
+		if ( '' === $ip ) {
+			return;
+		}
+		if ( Ropeline_Plugin::is_allowlisted( $ip ) ) {
+			echo '<span class="ropeline-allowed">' . esc_html__( 'Always let in', 'ropeline' ) . '</span>';
+			return;
+		}
+		self::post_button( 'ropeline_allow', __( 'Always let in', 'ropeline' ), array( 'ip' => $ip ) );
+	}
+
+	/**
+	 * A small form that posts one admin action.
+	 *
+	 * @param string $action admin-post action, also the nonce action.
+	 * @param string $label  Button text.
+	 * @param array  $fields Extra hidden fields.
+	 */
+	public static function post_button( $action, $label, $fields = array() ) {
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ropeline-inline">
+			<input type="hidden" name="action" value="<?php echo esc_attr( $action ); ?>">
+			<?php foreach ( $fields as $key => $value ) : ?>
+				<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>">
+			<?php endforeach; ?>
+			<?php wp_nonce_field( $action ); ?>
+			<button type="submit" class="button button-small"><?php echo esc_html( $label ); ?></button>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Stops anyone who may not manage Ropeline.
+	 */
+	private static function require_cap() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'ropeline' ), 403 );
+		}
+	}
+
+	/**
+	 * Back to a Ropeline screen with a notice.
+	 *
+	 * @param string $page   overview or settings.
+	 * @param string $notice Notice key.
+	 * @param string $value  Notice value.
+	 */
+	public static function back( $page, $notice, $value = '1' ) {
+		$slug = 'settings' === $page ? self::SLUG . '-settings' : self::SLUG;
+		wp_safe_redirect( add_query_arg( 'ropeline_notice', rawurlencode( $notice . ':' . $value ), admin_url( 'admin.php?page=' . $slug ) ) );
+		exit;
+	}
+
+	/**
+	 * Saves an "always let in" click.
+	 */
+	public static function handle_allow() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_allow' );
+		$ip = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
+		if ( Ropeline_Plugin::allow( $ip ) ) {
+			self::back( 'overview', 'allowed', $ip );
+		}
+		self::back( 'overview', 'bad_ip' );
+	}
+
+	/**
+	 * Removes an address from the always-let-in list.
+	 */
+	public static function handle_unallow() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_unallow' );
+		$ip = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
+		Ropeline_Plugin::unallow( $ip );
+		self::back( 'settings', 'unallowed', $ip );
+	}
+
+	/**
+	 * Confirmation after an admin action.
+	 */
+	private static function notices() {
+		if ( ! isset( $_GET['ropeline_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		$raw   = sanitize_text_field( wp_unslash( $_GET['ropeline_notice'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$parts = explode( ':', $raw, 2 );
+		$key   = $parts[0];
+		$value = isset( $parts[1] ) ? $parts[1] : '';
+		$ok    = true;
+		switch ( $key ) {
+			case 'allowed':
+				/* translators: %s: an IP address */
+				$msg = filter_var( $value, FILTER_VALIDATE_IP ) ? sprintf( __( '%s will always be let in.', 'ropeline' ), $value ) : '';
+				break;
+			case 'unallowed':
+				/* translators: %s: an IP address */
+				$msg = filter_var( $value, FILTER_VALIDATE_IP ) ? sprintf( __( '%s is no longer on the always-let-in list.', 'ropeline' ), $value ) : '';
+				break;
+			case 'unlocked':
+				/* translators: %s: an email or IP address */
+				$msg = sprintf( __( '%s is unlocked and can try again now.', 'ropeline' ), $value );
+				break;
+			case 'bad_unlock':
+				$msg = __( 'Enter the customer\'s email address or IP address.', 'ropeline' );
+				$ok  = false;
+				break;
+			case 'live':
+				$msg = __( 'Learning mode is off: Ropeline is blocking now.', 'ropeline' );
+				break;
+			case 'proxy_dismissed':
+				$msg = __( 'Got it. Ropeline will not ask about that address again.', 'ropeline' );
+				break;
+			case 'proxy_trusted':
+				/* translators: %s: an IP address */
+				$msg = filter_var( $value, FILTER_VALIDATE_IP ) ? sprintf( __( 'Ropeline now trusts %s to pass on visitor addresses.', 'ropeline' ), $value ) : '';
+				break;
+			case 'bad_ip':
+				$msg = __( 'That is not a valid address.', 'ropeline' );
+				$ok  = false;
+				break;
+			default:
+				/**
+				 * Messages for add-ons' actions: array( message, good news? ), or null.
+				 *
+				 * @param array|null $notice Message.
+				 * @param string     $key    Notice key.
+				 * @param string     $value  Notice value.
+				 */
+				$notice = apply_filters( 'ropeline_notice', null, $key, $value );
+				$msg    = is_array( $notice ) ? (string) $notice[0] : '';
+				$ok     = is_array( $notice ) ? (bool) $notice[1] : true;
+		}
+		if ( $msg ) {
+			printf( '<div class="notice %s is-dismissible"><p>%s</p></div>', $ok ? 'notice-success' : 'notice-error', esc_html( $msg ) );
+		}
+	}
+
+	/**
+	 * What Ropeline Pro adds, in one paragraph, for sites without it.
+	 */
+	private static function pro_text() {
+		?>
+		<p class="description">
+			<?php esc_html_e( 'Ropeline Pro adds leaked-password checks, hidden usernames, card-testing protection for checkout, fake-signup and spam blocking, AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network. Everything on this page stays free.', 'ropeline' ); ?>
+			<a href="https://getropeline.com/#pricing" target="_blank" rel="noopener"><?php esc_html_e( 'Try it free for 14 days', 'ropeline' ); ?></a>
+		</p>
+		<?php
+	}
+
+	/**
+	 * What Ropeline Pro adds, on the Overview, for sites without it.
+	 */
+	private static function pro_teaser() {
+		if ( has_action( 'ropeline_settings_rows' ) ) {
+			return;
+		}
+		?>
+		<div class="ropeline-pro-teaser">
+			<h2><?php esc_html_e( 'Guard every door with Ropeline Pro', 'ropeline' ); ?></h2>
+			<p><?php esc_html_e( 'This free plugin guards your login. Ropeline Pro, a separate add-on, also:', 'ropeline' ); ?></p>
+			<ul>
+				<li><?php esc_html_e( 'refuses passwords already leaked in data breaches, and hides your usernames from bots', 'ropeline' ); ?></li>
+				<li><?php esc_html_e( 'stops card testing at your WooCommerce checkout', 'ropeline' ); ?></li>
+				<li><?php esc_html_e( 'blocks fake signups, spam comments, fake reviews and contact-form spam', 'ropeline' ); ?></li>
+				<li><?php esc_html_e( 'lets verified AI shoppers through, and joins the Ropeline Network, where sites warn each other about bots', 'ropeline' ); ?></li>
+				<li><?php esc_html_e( 'alerts you to card skimmers and emails a weekly report', 'ropeline' ); ?></li>
+			</ul>
+			<p>
+				<a class="button button-primary" href="https://getropeline.com/#pricing" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for 14 days', 'ropeline' ); ?></a>
+				<a class="button" href="https://getropeline.com/install" target="_blank" rel="noopener"><?php esc_html_e( 'How to install it', 'ropeline' ); ?></a>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Settings: login, passwords, learning mode, proxies, allowlist, and any add-on's settings.
+	 */
+	public static function settings_page() {
+		if ( ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$s    = Ropeline_Settings::all();
+		$name = Ropeline_Settings::OPTION;
+		$box  = function ( $key, $label ) use ( $s, $name ) {
+			printf(
+				'<label><input type="checkbox" name="%s" value="1" %s> %s</label><br>',
+				esc_attr( $name . '[' . $key . ']' ),
+				checked( ! empty( $s[ $key ] ), true, false ),
+				esc_html( $label )
+			);
+		};
+		?>
+		<div class="wrap ropeline">
+			<h1><?php esc_html_e( 'Ropeline settings', 'ropeline' ); ?></h1>
+			<?php settings_errors(); ?>
+			<?php self::notices(); ?>
+			<form method="post" action="options.php">
+				<?php settings_fields( 'ropeline' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Login', 'ropeline' ); ?></th>
+						<td>
+							<?php $box( 'login', __( 'Lock out addresses that keep getting the password wrong', 'ropeline' ) ); ?>
+							<label for="ropeline-limit"><?php esc_html_e( 'Lock out after', 'ropeline' ); ?></label>
+							<input id="ropeline-limit" class="small-text" type="number" min="3" max="20" name="<?php echo esc_attr( $name . '[login_limit]' ); ?>" value="<?php echo esc_attr( $s['login_limit'] ); ?>">
+							<?php esc_html_e( 'failed logins in 15 minutes', 'ropeline' ); ?>
+							<p class="description"><?php esc_html_e( 'The first lockout lasts 15 minutes, the second an hour, the third a day.', 'ropeline' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Prove you\'re human', 'ropeline' ); ?></th>
+						<td>
+							<p><label for="ropeline-turnstile-site"><?php esc_html_e( 'Turnstile site key', 'ropeline' ); ?></label><br>
+							<input type="text" id="ropeline-turnstile-site" class="regular-text code" name="<?php echo esc_attr( $name . '[turnstile_site]' ); ?>" value="<?php echo esc_attr( $s['turnstile_site'] ); ?>" autocomplete="off"></p>
+							<p><label for="ropeline-turnstile-secret"><?php esc_html_e( 'Turnstile secret key', 'ropeline' ); ?></label><br>
+							<input type="password" id="ropeline-turnstile-secret" class="regular-text code" name="<?php echo esc_attr( $name . '[turnstile_secret]' ); ?>" value="<?php echo esc_attr( $s['turnstile_secret'] ); ?>" autocomplete="new-password"></p>
+							<p class="description"><?php esc_html_e( 'Optional. When a limit stops a real person, for example because a bot on the same Wi-Fi caused a lockout, they can pass a quick Cloudflare Turnstile check and carry on straight away instead of waiting. Turnstile is free: add a widget for this site under Turnstile in your Cloudflare dashboard, then paste both keys here.', 'ropeline' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ropeline-learning"><?php esc_html_e( 'Learning mode', 'ropeline' ); ?></label></th>
+						<td>
+							<select id="ropeline-learning" name="<?php echo esc_attr( $name . '[learning]' ); ?>">
+								<option value="auto" <?php selected( $s['learning'], 'auto' ); ?>><?php esc_html_e( 'First 7 days only (recommended)', 'ropeline' ); ?></option>
+								<option value="on" <?php selected( $s['learning'], 'on' ); ?>><?php esc_html_e( 'Always: watch, never block', 'ropeline' ); ?></option>
+								<option value="off" <?php selected( $s['learning'], 'off' ); ?>><?php esc_html_e( 'Off: start blocking now', 'ropeline' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'In learning mode Ropeline records what it would stop, without blocking anyone.', 'ropeline' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ropeline-proxies"><?php esc_html_e( 'Trusted proxies', 'ropeline' ); ?></label></th>
+						<td>
+							<textarea id="ropeline-proxies" class="regular-text code" rows="2" name="<?php echo esc_attr( $name . '[trusted_proxies]' ); ?>"><?php echo esc_textarea( implode( "\n", (array) $s['trusted_proxies'] ) ); ?></textarea>
+							<p class="description">
+								<?php esc_html_e( 'Only if your host puts a load balancer or proxy in front of WordPress: its addresses or ranges, one per line. Cloudflare is recognised automatically.', 'ropeline' ); ?>
+								<?php
+								$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+								$via    = array(
+									'cloudflare' => __( 'through Cloudflare', 'ropeline' ),
+									'trusted'    => __( 'through a trusted proxy', 'ropeline' ),
+									'direct'     => __( 'directly', 'ropeline' ),
+								);
+								/* translators: 1: an IP address, 2: how it was found, such as "through Cloudflare" */
+								echo '<br>' . esc_html( sprintf( __( 'Right now Ropeline sees you as %1$s (%2$s).', 'ropeline' ), Ropeline_Plugin::client_ip(), $via[ Ropeline_Plugin::proxy_kind( filter_var( $remote, FILTER_VALIDATE_IP ) ? $remote : '' ) ] ) );
+								?>
+							</p>
+						</td>
+					</tr>
+					<?php if ( has_action( 'ropeline_settings_rows' ) ) : ?>
+						<?php
+						/**
+						 * Settings rows from add-ons, saved with Ropeline's own settings.
+						 *
+						 * @param array  $s    Current settings.
+						 * @param string $name Option name for the form fields.
+						 */
+						do_action( 'ropeline_settings_rows', $s, $name );
+						?>
+					<?php else : ?>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Ropeline Pro', 'ropeline' ); ?></th>
+						<td><?php self::pro_text(); ?></td>
+					</tr>
+					<?php endif; ?>
+				</table>
+				<?php submit_button( __( 'Save settings', 'ropeline' ) ); ?>
+			</form>
+
+			<?php do_action( 'ropeline_settings_after_form' ); ?>
+
+			<h2><?php esc_html_e( 'Always let in', 'ropeline' ); ?></h2>
+			<?php $list = (array) get_option( 'ropeline_allowlist', array() ); ?>
+			<?php if ( empty( $list ) ) : ?>
+				<p><?php esc_html_e( 'No addresses yet. Use "Always let in" on the Overview to add one.', 'ropeline' ); ?></p>
+			<?php else : ?>
+				<table class="widefat striped ropeline-allowlist">
+					<tbody>
+						<?php foreach ( $list as $ip ) : ?>
+							<tr>
+								<td><code><?php echo esc_html( $ip ); ?></code></td>
+								<td><?php self::post_button( 'ropeline_unallow', __( 'Remove', 'ropeline' ), array( 'ip' => $ip ) ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+}
