@@ -16,6 +16,14 @@ class Ropeline_Admin {
 	const SLUG = 'ropeline';
 
 	/**
+	 * The review ask: where its answer is kept, how many bots stopped before asking, and
+	 * WordPress.org's review form.
+	 */
+	const REVIEW       = 'ropeline_review_ask';
+	const REVIEW_AFTER = 50;
+	const REVIEW_URL   = 'https://wordpress.org/support/plugin/ropeline/reviews/#new-post';
+
+	/**
 	 * Hooks.
 	 */
 	public static function init() {
@@ -27,6 +35,7 @@ class Ropeline_Admin {
 		add_action( 'admin_post_ropeline_unlock', array( __CLASS__, 'handle_unlock' ) );
 		add_action( 'admin_post_ropeline_dismiss_proxy', array( __CLASS__, 'handle_dismiss_proxy' ) );
 		add_action( 'admin_post_ropeline_go_live', array( __CLASS__, 'handle_go_live' ) );
+		add_action( 'admin_post_ropeline_review', array( __CLASS__, 'handle_review' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_init', array( __CLASS__, 'privacy_text' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( ROPELINE_FILE ), array( __CLASS__, 'action_links' ) );
@@ -161,6 +170,7 @@ class Ropeline_Admin {
 			<?php do_action( 'ropeline_overview_top' ); ?>
 			<?php self::card_testing_banner(); ?>
 			<?php self::status_banner(); ?>
+			<?php self::review_ask(); ?>
 			<?php
 			if ( has_action( 'ropeline_meter' ) ) {
 				do_action( 'ropeline_meter' );
@@ -425,6 +435,88 @@ class Ropeline_Admin {
 	}
 
 	/**
+	 * Bots stopped since Ropeline started, at every door.
+	 *
+	 * @return int
+	 */
+	public static function stopped_total() {
+		$totals  = Ropeline_Log::totals();
+		$stopped = 0;
+		foreach ( array( 'login', 'signup', 'checkout', 'form' ) as $door ) {
+			$stopped += isset( $totals[ $door ] ) ? (int) $totals[ $door ] : 0;
+		}
+		return $stopped;
+	}
+
+	/**
+	 * Whether to ask for a review: on this Overview only, once Ropeline has been blocking for two
+	 * weeks and has stopped at least REVIEW_AFTER bots, and the owner hasn't answered or snoozed it.
+	 *
+	 * @return bool
+	 */
+	public static function review_due() {
+		$ask = get_option( self::REVIEW, array() );
+		$ask = is_array( $ask ) ? $ask : array();
+		if ( ! empty( $ask['done'] ) || ( ! empty( $ask['later'] ) && (int) $ask['later'] > time() ) ) {
+			return false;
+		}
+		$installed = (int) get_option( 'ropeline_installed_at', time() );
+		return ! Ropeline_Settings::is_learning() && time() - $installed >= 14 * DAY_IN_SECONDS && self::stopped_total() >= self::REVIEW_AFTER;
+	}
+
+	/**
+	 * A polite ask for a WordPress.org review, with the site's own number. Reviews are how other
+	 * site owners find Ropeline. Three answers: review now, later (a month), or never ask again.
+	 */
+	private static function review_ask() {
+		if ( ! self::review_due() ) {
+			return;
+		}
+		?>
+		<div class="ropeline-banner ropeline-banner--review">
+			<strong>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: %s: number of bots */
+						__( 'Ropeline has stopped %s bots on this site.', 'ropeline' ),
+						number_format_i18n( self::stopped_total() )
+					)
+				);
+				?>
+			</strong>
+			<?php esc_html_e( 'If it\'s helping, a short review on WordPress.org helps other site owners find it. It takes a minute, and it means a lot to a small team.', 'ropeline' ); ?>
+			<span class="ropeline-review-actions">
+				<?php
+				self::post_button( 'ropeline_review', __( 'Leave a review', 'ropeline' ), array( 'answer' => 'yes' ) );
+				self::post_button( 'ropeline_review', __( 'Maybe later', 'ropeline' ), array( 'answer' => 'later' ) );
+				self::post_button( 'ropeline_review', __( 'Don\'t ask again', 'ropeline' ), array( 'answer' => 'never' ) );
+				?>
+			</span>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The owner's answer to the review ask. "Leave a review" goes on to WordPress.org's review form.
+	 */
+	public static function handle_review() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_review' );
+		$answer = isset( $_POST['answer'] ) ? sanitize_key( wp_unslash( $_POST['answer'] ) ) : '';
+		if ( 'later' === $answer ) {
+			update_option( self::REVIEW, array( 'later' => time() + 30 * DAY_IN_SECONDS ), false );
+			self::back( 'overview', 'review_later' );
+		}
+		update_option( self::REVIEW, array( 'done' => time() ), false );
+		if ( 'yes' === $answer ) {
+			wp_redirect( self::REVIEW_URL ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- WordPress.org's own review form.
+			exit;
+		}
+		self::back( 'overview', 'review_never' );
+	}
+
+	/**
 	 * Ends learning mode now.
 	 */
 	public static function handle_go_live() {
@@ -561,6 +653,12 @@ class Ropeline_Admin {
 			case 'bad_ip':
 				$msg = __( 'That is not a valid address.', 'ropeline' );
 				$ok  = false;
+				break;
+			case 'review_later':
+				$msg = __( 'No problem. Ropeline will ask again in a month.', 'ropeline' );
+				break;
+			case 'review_never':
+				$msg = __( 'Got it. Ropeline won\'t ask again.', 'ropeline' );
 				break;
 			default:
 				/**

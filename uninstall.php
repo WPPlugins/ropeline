@@ -14,7 +14,7 @@ function ropeline_uninstall_site() {
 	global $wpdb;
 	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'ropeline_log' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange
 
-	foreach ( array( 'ropeline_settings', 'ropeline_installed_at', 'ropeline_db_version', 'ropeline_allowlist', 'ropeline_totals', 'ropeline_attack_until', 'ropeline_network_keys', 'ropeline_network_queue', 'ropeline_network_feed', 'ropeline_network_status', 'ropeline_scripts', 'ropeline_scripts_started', 'ropeline_forms_printed', 'ropeline_proxy_dismissed' ) as $option ) {
+	foreach ( array( 'ropeline_settings', 'ropeline_installed_at', 'ropeline_db_version', 'ropeline_allowlist', 'ropeline_totals', 'ropeline_attack_until', 'ropeline_network_keys', 'ropeline_network_queue', 'ropeline_network_feed', 'ropeline_network_status', 'ropeline_scripts', 'ropeline_scripts_started', 'ropeline_forms_printed', 'ropeline_proxy_dismissed', 'ropeline_review_ask' ) as $option ) {
 		delete_option( $option );
 	}
 

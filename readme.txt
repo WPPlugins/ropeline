@@ -1,24 +1,26 @@
-=== Ropeline ===
+=== Ropeline – Limit Login Attempts & Brute Force Protection ===
 Contributors: spooshx
-Tags: security, login security, brute force, limit login attempts, login protection
+Tags: security, login security, brute force, limit login attempts, card testing
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.3
+Stable tag: 0.3.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-The velvet rope for your login. Stops password-guessing bots and botnets, without locking out real people.
+Limit login attempts the smart way: stops password-guessing bots and botnets on wp-login, WooCommerce and XML-RPC, without locking out real people.
 
 == Description ==
 
 Bots try to break into WordPress sites all day, mostly at the login. Ropeline stands at the door.
 
-**Login.** Bots guess passwords thousands of times a day. Ropeline locks out an address after 5 wrong passwords in 15 minutes. Each lockout in the same day lasts longer: 15 minutes, then an hour, then a day. It covers wp-login.php, the WooCommerce My Account login, XML-RPC (including system.multicall, where one request can try hundreds of passwords) and application passwords.
+**Login.** Bots guess passwords thousands of times a day. Ropeline locks out an address after 5 wrong passwords in 15 minutes. Each lockout in the same day lasts longer: 15 minutes, then an hour, then a day. It covers wp-login.php, the WooCommerce My Account login, XML-RPC (a second login door that bots use all day) and application passwords.
 
 Botnets spread their guesses over thousands of addresses to stay under limits like that, so Ropeline also watches each account. When one account fails 10 times in an hour from 3 or more addresses, it only opens on devices that have logged in before, for an hour. The real owner can always get in by resetting their password by email.
 
 Password reset emails are limited too, so bots cannot flood anyone's inbox.
+
+**Card-testing alerts for WooCommerce.** Card testing is bots trying stolen cards on your checkout, and it shows up as a burst of failed payments. When 10 or more payments fail within 24 hours, Ropeline warns you on its Overview and in the WordPress Dashboard, with what to do next. (Stopping the attack itself is part of Ropeline Pro.)
 
 **Prove you're human (optional).** If a limit ever stops a real person, for example because a bot on the same Wi-Fi caused a lockout, they can pass a quick Cloudflare Turnstile check and carry on at once. Add your free Turnstile keys in Settings to switch it on.
 
@@ -89,6 +91,18 @@ The login limit is in Settings. Developers can also use the `ropeline_login_lock
 
 Yes: Ropeline Pro, a separate add-on with a 14-day free trial, from getropeline.com. It adds leaked-password checks, hidden usernames, checkout, signup, spam and AI-shopper protection, skimmer alerts, weekly reports and the Ropeline Network. If a trial or plan ends, Pro switches its features off and this plugin keeps protecting your logins as before.
 
+= Is Ropeline a limit login attempts plugin? =
+
+Yes, and a bit more. Like other limit login attempts plugins, it locks out an address after too many wrong passwords. It also stops botnets that spread their guesses over thousands of addresses (an account under attack only opens on devices that logged in before), covers XML-RPC and WooCommerce's My Account login, starts in a 7-day learning mode, and gives every real person stopped by a limit a way back in. There are no ads, no account to make, and nothing is sent to Ropeline.
+
+= Does it work with Wordfence, Solid Security or other security plugins? =
+
+Yes. Ropeline only counts failed logins and adds its own limits, so it can run next to a firewall or malware scanner. If another plugin already limits logins, the stricter limit applies first; you can switch off one of them.
+
+= Will it slow my site down? =
+
+No. Ropeline only does work when someone logs in, resets a password or fails a login. It makes no calls to outside services (unless you add Turnstile keys) and adds no scripts to your pages.
+
 = Will my antivirus or security plugin flag it? =
 
 It shouldn't. Ropeline is plain, readable PHP: no encoded or hidden code, nothing that runs programs, and no files besides PHP, CSS and text. Every release is checked for the patterns malware scanners look for before it goes out.
@@ -104,6 +118,9 @@ Ropeline connects to one outside service, and only if you switch it on. It never
 Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
 
 == Changelog ==
+
+= 0.3.4 =
+* Listed on WordPress.org as Ropeline – Limit Login Attempts & Brute Force Protection, with clearer answers about XML-RPC, Wordfence and speed; after two weeks of blocking, the Overview asks once for a review (Maybe later / Don't ask again).
 
 = 0.3.3 =
 * Smaller and simpler: login lockouts and botnet protection. Leaked-password checks and hidden usernames are now part of Ropeline Pro.
