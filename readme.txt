@@ -4,7 +4,7 @@ Tags: security, login security, brute force, limit login attempts, card testing
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.4
+Stable tag: 0.3.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -109,7 +109,9 @@ It shouldn't. Ropeline is plain, readable PHP: no encoded or hidden code, nothin
 
 == External services ==
 
-Ropeline connects to one outside service, and only if you switch it on. It never contacts Ropeline itself.
+Ropeline connects to one outside service, and only if you switch it on. It never contacts Ropeline itself: getropeline.com only opens in your browser when you click a link or button to it.
+
+**getropeline.com, only when you click.** The "Try Pro" links open Ropeline Pro's checkout in your browser and tell it the address of this site's Ropeline settings (and the plan that fits: Site, or a store plan for your store's paid orders in the last 30 days), so the page after checkout can send your new key back here. A key sent back is kept only if you click "Save my key", for Ropeline Pro to use when you install it. "Download Ropeline Pro" sends that key to getropeline.com, which checks it's in its free trial or paid. [Privacy](https://getropeline.com/privacy), [Terms](https://getropeline.com/terms).
 
 **Cloudflare Turnstile** (challenges.cloudflare.com), only if you add Turnstile keys in Settings, and only when a visitor stopped by a limit opens the "prove you're human" page. That page loads Cloudflare's Turnstile script in the visitor's browser, and your site sends the one-time token and your secret key to Cloudflare to confirm it. [Terms](https://www.cloudflare.com/website-terms/), [Turnstile privacy addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
 
@@ -118,6 +120,9 @@ Ropeline connects to one outside service, and only if you switch it on. It never
 Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
 
 == Changelog ==
+
+= 0.3.5 =
+* Try Pro opens the right plan's checkout, and your key comes back to your site.
 
 = 0.3.4 =
 * Listed on WordPress.org as Ropeline – Limit Login Attempts & Brute Force Protection, with clearer answers about XML-RPC, Wordfence and speed; after two weeks of blocking, the Overview asks once for a review (Maybe later / Don't ask again).

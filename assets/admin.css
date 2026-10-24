@@ -106,3 +106,6 @@
 .ropeline-pro-teaser ul{list-style:disc;margin:4px 0 8px 20px}
 .ropeline-pro-teaser li{margin:2px 0}
 .ropeline-start{margin:0 0 12px;padding:2px 14px;background:#fdf6e3;border-left:4px solid #b8860b}
+.ropeline [hidden]{display:none}
+.ropeline-pro-waiting{border-left-color:#1a7f37}
+.ropeline-pro-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}

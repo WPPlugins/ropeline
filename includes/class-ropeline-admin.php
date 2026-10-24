@@ -24,6 +24,21 @@ class Ropeline_Admin {
 	const REVIEW_URL   = 'https://wordpress.org/support/plugin/ropeline/reviews/#new-post';
 
 	/**
+	 * Ropeline Pro's free trial, started from here: getropeline.com, where checkout is; the key
+	 * its welcome page sends back before Pro is installed, kept for Pro to take when it's activated;
+	 * a key's shape; and the store plans by the most paid orders in 30 days each is for (as in
+	 * Ropeline Pro; the largest plan takes any number).
+	 */
+	const PRO_SITE    = 'https://getropeline.com';
+	const PRO_KEY     = 'ropeline_pro_key';
+	const PRO_FORMAT  = '/^RL(-[A-Z0-9]{5}){4}$/';
+	const STORE_SIZES = array(
+		'store'      => 500,
+		'store_plus' => 3000,
+	);
+	const PAID_ORDERS = 'ropeline_paid_orders';
+
+	/**
 	 * Hooks.
 	 */
 	public static function init() {
@@ -36,6 +51,8 @@ class Ropeline_Admin {
 		add_action( 'admin_post_ropeline_dismiss_proxy', array( __CLASS__, 'handle_dismiss_proxy' ) );
 		add_action( 'admin_post_ropeline_go_live', array( __CLASS__, 'handle_go_live' ) );
 		add_action( 'admin_post_ropeline_review', array( __CLASS__, 'handle_review' ) );
+		add_action( 'admin_post_ropeline_save_pro_key', array( __CLASS__, 'handle_save_pro_key' ) );
+		add_action( 'admin_post_ropeline_forget_pro_key', array( __CLASS__, 'handle_forget_pro_key' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_init', array( __CLASS__, 'privacy_text' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( ROPELINE_FILE ), array( __CLASS__, 'action_links' ) );
@@ -108,6 +125,33 @@ class Ropeline_Admin {
 		if ( in_array( $hook, array( 'toplevel_page_ropeline', 'ropeline_page_ropeline-settings' ), true ) ) {
 			wp_enqueue_style( 'ropeline-admin', ROPELINE_URL . 'assets/admin.css', array(), ROPELINE_VERSION );
 		}
+		// With Ropeline Pro on, its own script takes a key sent back from getropeline.com. Inline, so
+		// the plugin stays PHP, CSS and text files only.
+		if ( 'ropeline_page_ropeline-settings' === $hook && ! self::pro_active() ) {
+			wp_register_script( 'ropeline-admin', false, array(), ROPELINE_VERSION, true );
+			wp_enqueue_script( 'ropeline-admin' );
+			wp_add_inline_script( 'ropeline-admin', self::key_back_script() );
+		}
+	}
+
+	/**
+	 * Settings, before Ropeline Pro is installed: when getropeline.com's welcome page sends the owner
+	 * back here with their new key, shows it with a "Save my key" button. The key comes after the #
+	 * in the address, which the browser never sends to any server (this site's included). Nothing is
+	 * kept until the owner clicks the button.
+	 *
+	 * @return string
+	 */
+	public static function key_back_script() {
+		return "( function () {\n"
+			. "\tvar match = window.location.hash.match( /^#ropeline-key=(RL(?:-[A-Z0-9]{5}){4})$/ );\n"
+			. "\tvar box = document.getElementById( 'ropeline-key-back' );\n"
+			. "\tif ( ! match || ! box ) {\n\t\treturn;\n\t}\n"
+			. "\twindow.history.replaceState( null, '', window.location.pathname + window.location.search );\n"
+			. "\tdocument.getElementById( 'ropeline-key-value' ).value = match[ 1 ];\n"
+			. "\tdocument.getElementById( 'ropeline-key-shown' ).textContent = match[ 1 ];\n"
+			. "\tbox.hidden = false;\n"
+			. "} )();\n";
 	}
 
 	/**
@@ -429,7 +473,7 @@ class Ropeline_Admin {
 			<?php esc_html_e( 'A burst like this is often card testing: bots trying stolen cards on your checkout. Don\'t ship orders that look odd, and turn on your payment provider\'s fraud rules.', 'ropeline' ); ?>
 			<a href="https://getropeline.com/card-testing" target="_blank" rel="noopener"><?php esc_html_e( 'What to do now', 'ropeline' ); ?></a>
 			&middot;
-			<a href="https://getropeline.com/checkout?plan=store" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro stops it automatically (14 days free)', 'ropeline' ); ?></a>
+			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro stops it automatically (14 days free)', 'ropeline' ); ?></a>
 		</div>
 		<?php
 	}
@@ -660,6 +704,16 @@ class Ropeline_Admin {
 			case 'review_never':
 				$msg = __( 'Got it. Ropeline won\'t ask again.', 'ropeline' );
 				break;
+			case 'pro_key':
+				$msg = __( 'Your Ropeline Pro key is saved. Last step: install Ropeline Pro (below), and it switches on with this key.', 'ropeline' );
+				break;
+			case 'bad_pro_key':
+				$msg = __( 'That doesn\'t look like a Ropeline Pro key. Copy it from getropeline.com\'s welcome page or the email it sent you.', 'ropeline' );
+				$ok  = false;
+				break;
+			case 'forgot_pro_key':
+				$msg = __( 'The Ropeline Pro key is forgotten.', 'ropeline' );
+				break;
 			default:
 				/**
 				 * Messages for add-ons' actions: array( message, good news? ), or null.
@@ -684,8 +738,169 @@ class Ropeline_Admin {
 		?>
 		<p class="description">
 			<?php esc_html_e( 'Ropeline Pro adds leaked-password checks, hidden usernames, card-testing protection for checkout, fake-signup and spam blocking, AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network. Everything on this page stays free.', 'ropeline' ); ?>
-			<a href="https://getropeline.com/#pricing" target="_blank" rel="noopener"><?php esc_html_e( 'Try it free for 14 days', 'ropeline' ); ?></a>
+			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try it free for 14 days', 'ropeline' ); ?></a>
 		</p>
+		<?php
+	}
+
+	/**
+	 * Whether Ropeline Pro is installed and on (it adds its own rows to Settings).
+	 *
+	 * @return bool
+	 */
+	private static function pro_active() {
+		return (bool) has_action( 'ropeline_settings_rows' );
+	}
+
+	/**
+	 * The plan a free trial started here should be on: the store plan for this store's size (its
+	 * paid orders in the last 30 days, counted as Ropeline Pro counts them), or Site without
+	 * WooCommerce. The count is kept for 12 hours.
+	 *
+	 * @return string
+	 */
+	public static function pro_plan() {
+		if ( ! function_exists( 'wc_get_orders' ) || ! function_exists( 'wc_get_is_paid_statuses' ) ) {
+			return 'site';
+		}
+		$orders = get_transient( self::PAID_ORDERS );
+		if ( false === $orders ) {
+			try {
+				$result = wc_get_orders(
+					array(
+						'type'         => 'shop_order',
+						'status'       => wc_get_is_paid_statuses(),
+						'date_created' => '>' . ( time() - 30 * DAY_IN_SECONDS ),
+						'limit'        => 1,
+						'paginate'     => true,
+						'return'       => 'ids',
+					)
+				);
+				$orders = is_object( $result ) && isset( $result->total ) ? (int) $result->total : 0;
+			} catch ( Throwable $e ) {
+				$orders = 0;
+			}
+			set_transient( self::PAID_ORDERS, $orders, 12 * HOUR_IN_SECONDS );
+		}
+		foreach ( self::STORE_SIZES as $plan => $most ) {
+			if ( (int) $orders <= $most ) {
+				return $plan;
+			}
+		}
+		return 'store_max';
+	}
+
+	/**
+	 * Where to start a free trial of Ropeline Pro, on the plan that fits this site. After checkout,
+	 * getropeline.com's welcome page offers to send the key back to this site's Ropeline settings.
+	 *
+	 * @return string
+	 */
+	public static function trial_url() {
+		return add_query_arg(
+			array(
+				'plan' => rawurlencode( self::pro_plan() ),
+				'back' => rawurlencode( admin_url( 'admin.php?page=' . self::SLUG . '-settings' ) ),
+			),
+			self::PRO_SITE . '/checkout'
+		);
+	}
+
+	/**
+	 * Keeps a Ropeline Pro key for Pro to take when it's activated.
+	 *
+	 * @param mixed $raw The key as sent.
+	 * @return bool Whether it is a key's shape and was kept.
+	 */
+	public static function save_pro_key( $raw ) {
+		$key = is_string( $raw ) ? strtoupper( trim( $raw ) ) : '';
+		if ( ! preg_match( self::PRO_FORMAT, $key ) ) {
+			return false;
+		}
+		update_option( self::PRO_KEY, $key, false );
+		return true;
+	}
+
+	/**
+	 * The key kept for Ropeline Pro, or ''.
+	 *
+	 * @return string
+	 */
+	public static function waiting_pro_key() {
+		$key = get_option( self::PRO_KEY, '' );
+		return is_string( $key ) && preg_match( self::PRO_FORMAT, $key ) ? $key : '';
+	}
+
+	/**
+	 * "Save my key", after getropeline.com's welcome page sent a key back here.
+	 */
+	public static function handle_save_pro_key() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_save_pro_key' );
+		$raw = isset( $_POST['key'] ) ? sanitize_text_field( wp_unslash( $_POST['key'] ) ) : '';
+		self::back( 'settings', self::save_pro_key( $raw ) ? 'pro_key' : 'bad_pro_key' );
+	}
+
+	/**
+	 * "Forget this key".
+	 */
+	public static function handle_forget_pro_key() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_forget_pro_key' );
+		delete_option( self::PRO_KEY );
+		self::back( 'settings', 'forgot_pro_key' );
+	}
+
+	/**
+	 * Settings, when getropeline.com's welcome page sent the owner back here with a new key before
+	 * Ropeline Pro is installed. assets/admin.js fills in the key and shows this; nothing is kept
+	 * until the owner clicks "Save my key".
+	 */
+	public static function key_back_form() {
+		?>
+		<div id="ropeline-key-back" class="notice notice-info inline" hidden>
+			<p><strong><?php esc_html_e( 'Your Ropeline Pro key is here:', 'ropeline' ); ?></strong> <code id="ropeline-key-shown"></code></p>
+			<p><?php esc_html_e( 'Save it, then install Ropeline Pro: Pro switches on with this key by itself, with nothing to copy or paste.', 'ropeline' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ropeline_save_pro_key">
+				<?php wp_nonce_field( 'ropeline_save_pro_key' ); ?>
+				<input type="hidden" name="key" id="ropeline-key-value" value="">
+				<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Save my key', 'ropeline' ); ?></button></p>
+			</form>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The last step of a free trial started here: install Ropeline Pro, which takes the key kept for
+	 * it and switches on.
+	 */
+	public static function waiting_key_box() {
+		$key = self::waiting_pro_key();
+		if ( '' === $key ) {
+			return;
+		}
+		?>
+		<div class="ropeline-pro-teaser ropeline-pro-waiting">
+			<h2><?php esc_html_e( 'Last step: install Ropeline Pro', 'ropeline' ); ?></h2>
+			<p>
+				<?php
+				/* translators: %s: the last 5 characters of the Ropeline Pro key */
+				printf( esc_html__( 'Your Ropeline Pro key (ending %s) is saved. Download Ropeline Pro, upload it on the Plugins screen and activate it: it switches on with this key by itself.', 'ropeline' ), esc_html( substr( $key, -5 ) ) );
+				?>
+			</p>
+			<div class="ropeline-pro-actions">
+				<form class="ropeline-inline" method="post" action="<?php echo esc_url( self::PRO_SITE . '/download/pro' ); ?>" target="_blank">
+					<input type="hidden" name="key" value="<?php echo esc_attr( $key ); ?>">
+					<button type="submit" class="button button-primary"><?php esc_html_e( 'Download Ropeline Pro', 'ropeline' ); ?></button>
+				</form>
+				<?php if ( current_user_can( 'install_plugins' ) ) : ?>
+					<a class="button" href="<?php echo esc_url( admin_url( 'plugin-install.php?tab=upload' ) ); ?>"><?php esc_html_e( 'Upload it', 'ropeline' ); ?></a>
+				<?php endif; ?>
+				<?php self::post_button( 'ropeline_forget_pro_key', __( 'Forget this key', 'ropeline' ) ); ?>
+			</div>
+			<p class="description"><?php esc_html_e( 'The download button sends this key to getropeline.com, which made it: Ropeline Pro is only for keys in their free trial or paid. Don\'t unzip the file before uploading it.', 'ropeline' ); ?></p>
+		</div>
 		<?php
 	}
 
@@ -693,7 +908,11 @@ class Ropeline_Admin {
 	 * What Ropeline Pro adds, on the Overview, for sites without it.
 	 */
 	private static function pro_teaser() {
-		if ( has_action( 'ropeline_settings_rows' ) ) {
+		if ( self::pro_active() ) {
+			return;
+		}
+		if ( '' !== self::waiting_pro_key() ) {
+			self::waiting_key_box();
 			return;
 		}
 		?>
@@ -708,7 +927,7 @@ class Ropeline_Admin {
 				<li><?php esc_html_e( 'alerts you to card skimmers and emails a weekly report', 'ropeline' ); ?></li>
 			</ul>
 			<p>
-				<a class="button button-primary" href="https://getropeline.com/#pricing" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for 14 days', 'ropeline' ); ?></a>
+				<a class="button button-primary" href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for 14 days', 'ropeline' ); ?></a>
 				<a class="button" href="https://getropeline.com/install" target="_blank" rel="noopener"><?php esc_html_e( 'How to install it', 'ropeline' ); ?></a>
 			</p>
 		</div>
@@ -737,6 +956,12 @@ class Ropeline_Admin {
 			<h1><?php esc_html_e( 'Ropeline settings', 'ropeline' ); ?></h1>
 			<?php settings_errors(); ?>
 			<?php self::notices(); ?>
+			<?php
+			if ( ! self::pro_active() ) {
+				self::key_back_form();
+				self::waiting_key_box();
+			}
+			?>
 			<form method="post" action="options.php">
 				<?php settings_fields( 'ropeline' ); ?>
 				<table class="form-table" role="presentation">
