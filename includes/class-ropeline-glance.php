@@ -19,9 +19,14 @@ class Ropeline_Glance {
 	const FAILED = 'ropeline_failed_payments';
 
 	/**
-	 * Failed payments in 24 hours that look like card testing.
+	 * Failed payments in 24 hours that look like card testing. This many inside an hour emails the owner.
 	 */
 	const CARD_TESTING = 10;
+
+	/**
+	 * When the last card-testing email went out.
+	 */
+	const ALARM = 'ropeline_card_alarm';
 
 	/**
 	 * Hooks in.
@@ -30,6 +35,66 @@ class Ropeline_Glance {
 		add_action( 'wp_dashboard_setup', array( __CLASS__, 'dashboard' ) );
 		add_action( 'admin_bar_menu', array( __CLASS__, 'admin_bar' ), 100 );
 		add_filter( 'site_status_tests', array( __CLASS__, 'site_health' ) );
+		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'payment_failed' ) );
+	}
+
+	/**
+	 * Counts a failed WooCommerce payment, and emails the owner when CARD_TESTING of them come
+	 * inside an hour on a store whose checkout nothing guards. Card testing tends to start at night,
+	 * when nobody is looking at wp-admin. At most one email a day; once it's sent, failures aren't
+	 * counted again until the next day, so a long attack costs no extra work.
+	 *
+	 * @return bool Whether the email went out.
+	 */
+	public static function payment_failed() {
+		if ( apply_filters( 'ropeline_guards_checkout', false ) || ! Ropeline_Settings::get( 'card_alarm' ) ) {
+			return false;
+		}
+		if ( Ropeline_Limiter::now() - (int) get_option( self::ALARM, 0 ) < DAY_IN_SECONDS ) {
+			return false;
+		}
+		$failed = Ropeline_Limiter::hit( 'payfail_alarm', 'store', HOUR_IN_SECONDS );
+		if ( $failed < self::CARD_TESTING ) {
+			return false;
+		}
+		update_option( self::ALARM, Ropeline_Limiter::now(), false );
+		Ropeline_Limiter::reset( 'payfail_alarm', 'store' );
+		delete_transient( self::FAILED ); // So the Overview and the admin bar show it straight away.
+		return self::alarm_email( $failed );
+	}
+
+	/**
+	 * The card-testing email: what's happening, what to do now, and how Ropeline Pro stops it.
+	 *
+	 * @param int $failed Failed payments in the last hour.
+	 * @return bool Whether WordPress sent it.
+	 */
+	public static function alarm_email( $failed ) {
+		require_once ROPELINE_DIR . 'includes/class-ropeline-admin.php'; // The trial link; payments also fail outside wp-admin.
+		$site  = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		$lines = array(
+			/* translators: %s: number of failed payments */
+			sprintf( __( '%s payments failed on your store in the last hour.', 'ropeline' ), number_format_i18n( $failed ) ),
+			'',
+			__( 'A burst like this is often card testing: bots trying stolen card numbers on your checkout, one after another. Left alone it can bring chargebacks, card fees and trouble with your payment provider.', 'ropeline' ),
+			'',
+			__( 'What to do now:', 'ropeline' ),
+			'- ' . __( 'Look at your newest orders. Don\'t ship any that look odd.', 'ropeline' ),
+			'- ' . __( 'Turn on your payment provider\'s fraud rules (in Stripe, that\'s Radar).', 'ropeline' ),
+			'- ' . __( 'Step by step:', 'ropeline' ) . ' https://getropeline.com/card-testing',
+			'',
+			__( 'The free Ropeline plugin guards your login, not your checkout. Ropeline Pro stops card testing at checkout by itself, and is free for 14 days:', 'ropeline' ),
+			Ropeline_Admin::trial_url(),
+			'',
+			__( 'Ropeline sends this at most once a day. To stop these emails, untick "Email me when payments start failing in a burst" in Ropeline\'s settings:', 'ropeline' ),
+			admin_url( 'admin.php?page=ropeline-settings' ),
+		);
+		return wp_mail(
+			(string) apply_filters( 'ropeline_report_email', get_option( 'admin_email' ) ),
+			/* translators: 1: site name, 2: number of failed payments */
+			sprintf( __( '[%1$s] %2$s failed payments in an hour: card testing?', 'ropeline' ), $site, number_format_i18n( $failed ) ),
+			implode( "\n", $lines )
+		);
 	}
 
 	/**
@@ -127,18 +192,29 @@ class Ropeline_Glance {
 	}
 
 	/**
-	 * A red admin bar item while attack mode is on, so the owner notices on any screen.
+	 * A red admin bar item while attack mode is on, or while failed payments look like card testing
+	 * on a store nothing guards, so the owner notices on any screen.
 	 *
 	 * @param WP_Admin_Bar $bar Admin bar.
 	 */
 	public static function admin_bar( $bar ) {
-		if ( ! current_user_can( 'manage_options' ) || ! self::under_attack() ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		if ( self::under_attack() ) {
+			$id    = 'ropeline-attack';
+			$title = __( 'Card-testing attack: Ropeline is on it', 'ropeline' );
+		} elseif ( self::card_testing_suspected() ) {
+			$id = 'ropeline-card-testing';
+			/* translators: %s: number of failed payments */
+			$title = sprintf( _n( 'Card testing? %s failed payment in 24 hours', 'Card testing? %s failed payments in 24 hours', self::failed_payments(), 'ropeline' ), number_format_i18n( self::failed_payments() ) );
+		} else {
 			return;
 		}
 		$bar->add_node(
 			array(
-				'id'    => 'ropeline-attack',
-				'title' => '<span style="background:#a3233a;color:#fff;padding:2px 8px;border-radius:3px">' . esc_html__( 'Card-testing attack: Ropeline is on it', 'ropeline' ) . '</span>',
+				'id'    => $id,
+				'title' => '<span style="background:#a3233a;color:#fff;padding:2px 8px;border-radius:3px">' . esc_html( $title ) . '</span>',
 				'href'  => admin_url( 'admin.php?page=ropeline' ),
 			)
 		);

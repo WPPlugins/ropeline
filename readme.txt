@@ -4,7 +4,7 @@ Tags: security, login security, brute force, limit login attempts, card testing
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.5
+Stable tag: 0.3.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,9 @@ Botnets spread their guesses over thousands of addresses to stay under limits li
 
 Password reset emails are limited too, so bots cannot flood anyone's inbox.
 
-**Card-testing alerts for WooCommerce.** Card testing is bots trying stolen cards on your checkout, and it shows up as a burst of failed payments. When 10 or more payments fail within 24 hours, Ropeline warns you on its Overview and in the WordPress Dashboard, with what to do next. (Stopping the attack itself is part of Ropeline Pro.)
+**Card-testing alerts for WooCommerce.** Card testing is bots trying stolen cards on your checkout, and it shows up as a burst of failed payments. When 10 or more payments fail within 24 hours, Ropeline warns you on its Overview, in the WordPress Dashboard and in a red alert at the top of every admin screen, with what to do next. When 10 fail within an hour, it also emails you (at most once a day), because attacks often start at night. (Stopping the attack itself is part of Ropeline Pro.)
+
+**Fake-account check.** Bots make fake accounts: throwaway email addresses, web links in their names, one Gmail inbox with the dots moved around, dozens in a few minutes. Ropeline looks through your customer and subscriber accounts and tells you how many look fake, and why. Accounts with orders, posts or approved comments never count, staff accounts are never looked at, and the check deletes nothing. (Deleting them in one click is part of Ropeline Pro.)
 
 **Prove you're human (optional).** If a limit ever stops a real person, for example because a bot on the same Wi-Fi caused a lockout, they can pass a quick Cloudflare Turnstile check and carry on at once. Add your free Turnstile keys in Settings to switch it on.
 
@@ -30,7 +32,7 @@ Password reset emails are limited too, so bots cannot flood anyone's inbox.
 
 **Free, with no limits.** Everything above is in this plugin, free, with no trial and no account. It never contacts Ropeline.
 
-**Ropeline Pro (optional, paid).** A separate add-on from [getropeline.com](https://getropeline.com/#pricing), with a 14-day free trial: leaked-password checks, hidden usernames, card-testing protection for WooCommerce checkout, fake-signup and spam blocking for comments, reviews and contact forms, verified AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network, where sites warn each other about the bots they stop. This plugin works fully without it.
+**Ropeline Pro (optional, paid).** A separate add-on from [getropeline.com](https://getropeline.com/#pricing), with a 14-day free trial: leaked-password checks, hidden usernames, card-testing protection for WooCommerce checkout, fake-signup and spam blocking for comments, reviews and contact forms, one-click fake-account cleanup, verified AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network, where sites warn each other about the bots they stop. This plugin works fully without it.
 
 == Installation ==
 
@@ -120,6 +122,9 @@ Ropeline connects to one outside service, and only if you switch it on. It never
 Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
 
 == Changelog ==
+
+= 0.3.6 =
+* Counts the fake accounts bots made on your site, and emails you when WooCommerce payments start failing in a burst (card testing).
 
 = 0.3.5 =
 * Try Pro opens the right plan's checkout, and your key comes back to your site.

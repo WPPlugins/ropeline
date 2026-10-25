@@ -24,6 +24,7 @@ class Ropeline_Settings {
 		$defaults = array(
 			'login'           => true,
 			'login_limit'     => 5,       // Failed logins from one address, inside 15 minutes, before a lockout.
+			'card_alarm'      => true,    // Email the owner when WooCommerce payments start failing in a burst.
 			'learning'        => 'auto',  // auto = first 7 days, on = always watch, off = block now.
 			'trusted_proxies' => array(), // Load balancers or proxies allowed to pass on the visitor's address.
 			'turnstile_site'   => '',      // Cloudflare Turnstile keys for the optional "prove you're human" check.
@@ -69,7 +70,7 @@ class Ropeline_Settings {
 		$input = is_array( $input ) ? $input : array();
 		$clean = self::defaults();
 
-		$switches = array( 'login' );
+		$switches = array( 'login', 'card_alarm' );
 
 		/**
 		 * On/off settings, including any an add-on added.

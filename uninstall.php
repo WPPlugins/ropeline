@@ -14,7 +14,7 @@ function ropeline_uninstall_site() {
 	global $wpdb;
 	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'ropeline_log' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange
 
-	foreach ( array( 'ropeline_settings', 'ropeline_installed_at', 'ropeline_db_version', 'ropeline_allowlist', 'ropeline_totals', 'ropeline_attack_until', 'ropeline_network_keys', 'ropeline_network_queue', 'ropeline_network_feed', 'ropeline_network_status', 'ropeline_scripts', 'ropeline_scripts_started', 'ropeline_forms_printed', 'ropeline_proxy_dismissed', 'ropeline_review_ask', 'ropeline_pro_key' ) as $option ) {
+	foreach ( array( 'ropeline_settings', 'ropeline_installed_at', 'ropeline_db_version', 'ropeline_allowlist', 'ropeline_totals', 'ropeline_attack_until', 'ropeline_network_keys', 'ropeline_network_queue', 'ropeline_network_feed', 'ropeline_network_status', 'ropeline_scripts', 'ropeline_scripts_started', 'ropeline_forms_printed', 'ropeline_proxy_dismissed', 'ropeline_review_ask', 'ropeline_pro_key', 'ropeline_account_check', 'ropeline_card_alarm' ) as $option ) {
 		delete_option( $option );
 	}
 
@@ -44,3 +44,4 @@ if ( is_multisite() ) {
 // Accounts are shared by every site in a network, so their marks go once.
 delete_metadata( 'user', 0, 'ropeline_leaked_password', '', true );
 delete_metadata( 'user', 0, 'ropeline_password_checked', '', true );
+delete_metadata( 'user', 0, 'ropeline_not_fake', '', true );

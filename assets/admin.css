@@ -109,3 +109,5 @@
 .ropeline [hidden]{display:none}
 .ropeline-pro-waiting{border-left-color:#1a7f37}
 .ropeline-pro-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.ropeline-accounts__head{margin:8px 0}
+.ropeline-accounts .ropeline-log{margin:8px 0}

@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once ROPELINE_DIR . 'includes/class-ropeline-accounts.php'; // The Overview's fake-account box, wherever the Overview is drawn.
+
 /**
  * The Ropeline menu in wp-admin.
  */
@@ -249,6 +251,8 @@ class Ropeline_Admin {
 			</div>
 
 			<?php do_action( 'ropeline_overview_notes' ); ?>
+
+			<?php Ropeline_Accounts::overview(); ?>
 
 			<?php self::pro_teaser(); ?>
 
@@ -737,7 +741,7 @@ class Ropeline_Admin {
 	private static function pro_text() {
 		?>
 		<p class="description">
-			<?php esc_html_e( 'Ropeline Pro adds leaked-password checks, hidden usernames, card-testing protection for checkout, fake-signup and spam blocking, AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network. Everything on this page stays free.', 'ropeline' ); ?>
+			<?php esc_html_e( 'Ropeline Pro adds leaked-password checks, hidden usernames, card-testing protection for checkout, fake-signup and spam blocking, one-click fake-account cleanup, AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network. Everything on this page stays free.', 'ropeline' ); ?>
 			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try it free for 14 days', 'ropeline' ); ?></a>
 		</p>
 		<?php
@@ -922,7 +926,7 @@ class Ropeline_Admin {
 			<ul>
 				<li><?php esc_html_e( 'refuses passwords already leaked in data breaches, and hides your usernames from bots', 'ropeline' ); ?></li>
 				<li><?php esc_html_e( 'stops card testing at your WooCommerce checkout', 'ropeline' ); ?></li>
-				<li><?php esc_html_e( 'blocks fake signups, spam comments, fake reviews and contact-form spam', 'ropeline' ); ?></li>
+				<li><?php esc_html_e( 'blocks fake signups, spam comments, fake reviews and contact-form spam, and deletes fake accounts already here in one click', 'ropeline' ); ?></li>
 				<li><?php esc_html_e( 'lets verified AI shoppers through, and joins the Ropeline Network, where sites warn each other about bots', 'ropeline' ); ?></li>
 				<li><?php esc_html_e( 'alerts you to card skimmers and emails a weekly report', 'ropeline' ); ?></li>
 			</ul>
@@ -973,6 +977,18 @@ class Ropeline_Admin {
 							<input id="ropeline-limit" class="small-text" type="number" min="3" max="20" name="<?php echo esc_attr( $name . '[login_limit]' ); ?>" value="<?php echo esc_attr( $s['login_limit'] ); ?>">
 							<?php esc_html_e( 'failed logins in 15 minutes', 'ropeline' ); ?>
 							<p class="description"><?php esc_html_e( 'The first lockout lasts 15 minutes, the second an hour, the third a day.', 'ropeline' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Card testing', 'ropeline' ); ?></th>
+						<td>
+							<?php $box( 'card_alarm', __( 'Email me when payments start failing in a burst', 'ropeline' ) ); ?>
+							<p class="description">
+								<?php
+								/* translators: %s: number of failed payments */
+								echo esc_html( sprintf( __( 'For WooCommerce stores. %s failed payments inside an hour is often card testing: bots trying stolen cards on your checkout. At most one email a day, sent to the site\'s admin email address.', 'ropeline' ), number_format_i18n( Ropeline_Glance::CARD_TESTING ) ) );
+								?>
+							</p>
 						</td>
 					</tr>
 					<tr>
