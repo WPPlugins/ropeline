@@ -477,7 +477,7 @@ class Ropeline_Admin {
 			<?php esc_html_e( 'A burst like this is often card testing: bots trying stolen cards on your checkout. Don\'t ship orders that look odd, and turn on your payment provider\'s fraud rules.', 'ropeline' ); ?>
 			<a href="https://getropeline.com/card-testing" target="_blank" rel="noopener"><?php esc_html_e( 'What to do now', 'ropeline' ); ?></a>
 			&middot;
-			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro stops it automatically (14 days free)', 'ropeline' ); ?></a>
+			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro stops it automatically (a free week, no card)', 'ropeline' ); ?></a>
 		</div>
 		<?php
 	}
@@ -742,7 +742,7 @@ class Ropeline_Admin {
 		?>
 		<p class="description">
 			<?php esc_html_e( 'Ropeline Pro adds leaked-password checks, hidden usernames, card-testing protection for checkout, fake-signup and spam blocking, one-click fake-account cleanup, AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network. Everything on this page stays free.', 'ropeline' ); ?>
-			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try it free for 14 days', 'ropeline' ); ?></a>
+			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try it free for a week, no card', 'ropeline' ); ?></a>
 		</p>
 		<?php
 	}
@@ -795,8 +795,9 @@ class Ropeline_Admin {
 	}
 
 	/**
-	 * Where to start a free trial of Ropeline Pro, on the plan that fits this site. After checkout,
-	 * getropeline.com's welcome page offers to send the key back to this site's Ropeline settings.
+	 * Where to start a free week of Ropeline Pro (no card), on the plan that fits this site. Once the
+	 * key is made, getropeline.com offers to send it back to this site's Ropeline settings. The page
+	 * also links to the 14-day trial with a card.
 	 *
 	 * @return string
 	 */
@@ -806,7 +807,7 @@ class Ropeline_Admin {
 				'plan' => rawurlencode( self::pro_plan() ),
 				'back' => rawurlencode( admin_url( 'admin.php?page=' . self::SLUG . '-settings' ) ),
 			),
-			self::PRO_SITE . '/checkout'
+			self::PRO_SITE . '/free'
 		);
 	}
 
@@ -931,7 +932,7 @@ class Ropeline_Admin {
 				<li><?php esc_html_e( 'alerts you to card skimmers and emails a weekly report', 'ropeline' ); ?></li>
 			</ul>
 			<p>
-				<a class="button button-primary" href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for 14 days', 'ropeline' ); ?></a>
+				<a class="button button-primary" href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for a week, no card', 'ropeline' ); ?></a>
 				<a class="button" href="https://getropeline.com/install" target="_blank" rel="noopener"><?php esc_html_e( 'How to install it', 'ropeline' ); ?></a>
 			</p>
 		</div>

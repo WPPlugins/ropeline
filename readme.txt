@@ -4,7 +4,7 @@ Tags: security, login security, brute force, limit login attempts, card testing
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.6
+Stable tag: 0.3.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,9 @@ Ropeline connects to one outside service, and only if you switch it on. It never
 Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
 
 == Changelog ==
+
+= 0.3.7 =
+* The Try Pro links now open a free week of Ropeline Pro with no card, and learning mode tells Pro what it would have stopped
 
 = 0.3.6 =
 * Counts the fake accounts bots made on your site, and emails you when WooCommerce payments start failing in a burst (card testing).

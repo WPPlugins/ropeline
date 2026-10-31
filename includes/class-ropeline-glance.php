@@ -83,7 +83,7 @@ class Ropeline_Glance {
 			'- ' . __( 'Turn on your payment provider\'s fraud rules (in Stripe, that\'s Radar).', 'ropeline' ),
 			'- ' . __( 'Step by step:', 'ropeline' ) . ' https://getropeline.com/card-testing',
 			'',
-			__( 'The free Ropeline plugin guards your login, not your checkout. Ropeline Pro stops card testing at checkout by itself, and is free for 14 days:', 'ropeline' ),
+			__( 'The free Ropeline plugin guards your login, not your checkout. Ropeline Pro stops card testing at checkout by itself. Try it free for a week, no card:', 'ropeline' ),
 			Ropeline_Admin::trial_url(),
 			'',
 			__( 'Ropeline sends this at most once a day. To stop these emails, untick "Email me when payments start failing in a burst" in Ropeline\'s settings:', 'ropeline' ),

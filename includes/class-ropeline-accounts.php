@@ -415,7 +415,7 @@ class Ropeline_Accounts {
 				<?php else : ?>
 					<p>
 						<?php esc_html_e( 'Ropeline Pro deletes them in one click, after checking each again, and stops new fake signups at the door.', 'ropeline' ); ?>
-						<a href="<?php echo esc_url( Ropeline_Admin::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for 14 days', 'ropeline' ); ?></a>
+						<a href="<?php echo esc_url( Ropeline_Admin::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for a week, no card', 'ropeline' ); ?></a>
 					</p>
 				<?php endif; ?>
 			<?php endif; ?>

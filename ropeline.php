@@ -3,7 +3,7 @@
  * Plugin Name:       Ropeline – Limit Login Attempts & Brute Force Protection
  * Plugin URI:        https://getropeline.com
  * Description:       Limit login attempts the smart way: stops password-guessing bots and botnets on wp-login, WooCommerce and XML-RPC, without locking out real people.
- * Version:           0.3.6
+ * Version:           0.3.7
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Ropeline
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ROPELINE_VERSION', '0.3.6' );
+define( 'ROPELINE_VERSION', '0.3.7' );
 define( 'ROPELINE_FILE', __FILE__ );
 define( 'ROPELINE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ROPELINE_URL', plugin_dir_url( __FILE__ ) );

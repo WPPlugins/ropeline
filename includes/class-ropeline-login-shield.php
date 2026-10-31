@@ -71,6 +71,7 @@ class Ropeline_Login_Shield {
 			: sprintf( __( 'More than 3 password reset emails to "%s" in an hour', 'ropeline' ), $user_data->user_login );
 		if ( Ropeline_Settings::is_learning() ) {
 			Ropeline_Log::add( 'login', 'watched', $reason );
+			do_action( 'ropeline_would_block', 'login' );
 			return;
 		}
 		Ropeline_Log::add( 'login', 'blocked', $reason );
@@ -191,6 +192,7 @@ class Ropeline_Login_Shield {
 		);
 		if ( Ropeline_Settings::is_learning() ) {
 			Ropeline_Log::add( 'login', 'watched', __( 'Would have: ', 'ropeline' ) . $reason, '' );
+			do_action( 'ropeline_would_block', 'login' );
 			return;
 		}
 		Ropeline_Limiter::lock( 'account', $user->ID, self::ACCOUNT_WINDOW );
@@ -348,6 +350,7 @@ class Ropeline_Login_Shield {
 				/* translators: %d: number of failed logins */
 				sprintf( __( 'Would have locked this address out after %d failed logins (learning mode)', 'ropeline' ), $limit )
 			);
+			do_action( 'ropeline_would_block', 'login' );
 			return;
 		}
 
