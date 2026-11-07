@@ -1,28 +1,28 @@
-=== Ropeline – Limit Login Attempts & Brute Force Protection ===
+=== Ropeline – Login Protection & Card-Testing Alerts for WooCommerce ===
 Contributors: spooshx
-Tags: security, login security, brute force, limit login attempts, card testing
+Tags: woocommerce, card testing, login security, limit login attempts, security
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.7
+Stable tag: 0.3.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Limit login attempts the smart way: stops password-guessing bots and botnets on wp-login, WooCommerce and XML-RPC, without locking out real people.
+Stops login bots, warns you when bots test stolen cards at your WooCommerce checkout, and finds fake accounts, without locking out real people.
 
 == Description ==
 
-Bots try to break into WordPress sites all day, mostly at the login. Ropeline stands at the door.
-
-**Login.** Bots guess passwords thousands of times a day. Ropeline locks out an address after 5 wrong passwords in 15 minutes. Each lockout in the same day lasts longer: 15 minutes, then an hour, then a day. It covers wp-login.php, the WooCommerce My Account login, XML-RPC (a second login door that bots use all day) and application passwords.
-
-Botnets spread their guesses over thousands of addresses to stay under limits like that, so Ropeline also watches each account. When one account fails 10 times in an hour from 3 or more addresses, it only opens on devices that have logged in before, for an hour. The real owner can always get in by resetting their password by email.
-
-Password reset emails are limited too, so bots cannot flood anyone's inbox.
+Bots test stolen cards on WooCommerce checkouts, make fake accounts and guess WordPress passwords all day. Ropeline tells you when it's happening, and stands at the door.
 
 **Card-testing alerts for WooCommerce.** Card testing is bots trying stolen cards on your checkout, and it shows up as a burst of failed payments. When 10 or more payments fail within 24 hours, Ropeline warns you on its Overview, in the WordPress Dashboard and in a red alert at the top of every admin screen, with what to do next. When 10 fail within an hour, it also emails you (at most once a day), because attacks often start at night. (Stopping the attack itself is part of Ropeline Pro.)
 
 **Fake-account check.** Bots make fake accounts: throwaway email addresses, web links in their names, one Gmail inbox with the dots moved around, dozens in a few minutes. Ropeline looks through your customer and subscriber accounts and tells you how many look fake, and why. Accounts with orders, posts or approved comments never count, staff accounts are never looked at, and the check deletes nothing. (Deleting them in one click is part of Ropeline Pro.)
+
+**Limit login attempts.** Bots guess passwords thousands of times a day. Ropeline locks out an address after 5 wrong passwords in 15 minutes. Each lockout in the same day lasts longer: 15 minutes, then an hour, then a day. It covers wp-login.php, the WooCommerce My Account login, XML-RPC (a second login door that bots use all day) and application passwords.
+
+Botnets spread their guesses over thousands of addresses to stay under limits like that, so Ropeline also watches each account. When one account fails 10 times in an hour from 3 or more addresses, it only opens on devices that have logged in before, for an hour. The real owner can always get in by resetting their password by email.
+
+Password reset emails are limited too, so bots cannot flood anyone's inbox.
 
 **Prove you're human (optional).** If a limit ever stops a real person, for example because a bot on the same Wi-Fi caused a lockout, they can pass a quick Cloudflare Turnstile check and carry on at once. Add your free Turnstile keys in Settings to switch it on.
 
@@ -122,6 +122,9 @@ Ropeline connects to one outside service, and only if you switch it on. It never
 Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
 
 == Changelog ==
+
+= 0.3.8 =
+* A new name and description that lead with WooCommerce card-testing alerts. How the plugin works hasn't changed.
 
 = 0.3.7 =
 * The Try Pro links now open a free week of Ropeline Pro with no card, and learning mode tells Pro what it would have stopped

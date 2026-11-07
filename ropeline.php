@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Ropeline – Limit Login Attempts & Brute Force Protection
+ * Plugin Name:       Ropeline – Login Protection & Card-Testing Alerts for WooCommerce
  * Plugin URI:        https://getropeline.com
- * Description:       Limit login attempts the smart way: stops password-guessing bots and botnets on wp-login, WooCommerce and XML-RPC, without locking out real people.
- * Version:           0.3.7
+ * Description:       Stops login bots, warns you when bots test stolen cards at your WooCommerce checkout, and finds fake accounts, without locking out real people.
+ * Version:           0.3.8
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Ropeline
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ROPELINE_VERSION', '0.3.7' );
+define( 'ROPELINE_VERSION', '0.3.8' );
 define( 'ROPELINE_FILE', __FILE__ );
 define( 'ROPELINE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ROPELINE_URL', plugin_dir_url( __FILE__ ) );
