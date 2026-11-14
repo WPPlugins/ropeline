@@ -111,3 +111,8 @@
 .ropeline-pro-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .ropeline-accounts__head{margin:8px 0}
 .ropeline-accounts .ropeline-log{margin:8px 0}
+.ropeline-lookback--found{border-left-color:#a3233a}
+.ropeline-lookback--clear{border-left-color:#1d7149}
+.ropeline-lookback .ropeline-log{margin:8px 0}
+.ropeline-lookback details{margin:8px 0}
+.ropeline-lookback summary{cursor:pointer;color:#2271b1}

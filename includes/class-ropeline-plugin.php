@@ -59,6 +59,7 @@ class Ropeline_Plugin {
 		if ( is_admin() ) {
 			Ropeline_Admin::init();
 			Ropeline_Accounts::init();
+			Ropeline_Lookback::init();
 		}
 
 		/**

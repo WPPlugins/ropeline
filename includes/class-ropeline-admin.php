@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once ROPELINE_DIR . 'includes/class-ropeline-accounts.php'; // The Overview's fake-account box, wherever the Overview is drawn.
+require_once ROPELINE_DIR . 'includes/class-ropeline-lookback.php'; // And its card-testing look-back.
 
 /**
  * The Ropeline menu in wp-admin.
@@ -157,7 +158,7 @@ class Ropeline_Admin {
 	}
 
 	/**
-	 * "Settings" link on the Plugins screen.
+	 * "Settings" link on the Plugins screen, and on stores, one to the card-testing look-back.
 	 *
 	 * @param array $links Existing links.
 	 * @return array
@@ -165,6 +166,9 @@ class Ropeline_Admin {
 	public static function action_links( $links ) {
 		$url = admin_url( 'admin.php?page=' . self::SLUG . '-settings' );
 		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'ropeline' ) . '</a>' );
+		if ( Ropeline_Lookback::has_woocommerce() ) {
+			array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=' . self::SLUG . '#ropeline-lookback' ) ) . '">' . esc_html__( 'Was my store card-tested?', 'ropeline' ) . '</a>' );
+		}
 		return $links;
 	}
 
@@ -199,7 +203,7 @@ class Ropeline_Admin {
 	}
 
 	/**
-	 * Overview: money saved, status, last 7 days per door, recent activity.
+	 * Overview: status, the card-testing look-back, money saved, last 7 days per door, recent activity.
 	 */
 	public static function overview_page() {
 		if ( ! current_user_can( self::CAP ) ) {
@@ -217,6 +221,7 @@ class Ropeline_Admin {
 			<?php self::card_testing_banner(); ?>
 			<?php self::status_banner(); ?>
 			<?php self::review_ask(); ?>
+			<?php Ropeline_Lookback::overview(); ?>
 			<?php
 			if ( has_action( 'ropeline_meter' ) ) {
 				do_action( 'ropeline_meter' );

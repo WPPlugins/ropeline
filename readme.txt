@@ -4,7 +4,7 @@ Tags: woocommerce, card testing, login security, limit login attempts, security
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.8
+Stable tag: 0.3.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,8 @@ Stops login bots, warns you when bots test stolen cards at your WooCommerce chec
 == Description ==
 
 Bots test stolen cards on WooCommerce checkouts, make fake accounts and guess WordPress passwords all day. Ropeline tells you when it's happening, and stands at the door.
+
+**Was your store card-tested? A 90-day look-back.** The first time you open Ropeline, it reads your store's own WooCommerce orders from the last 90 days and looks for bursts: 5 or more orders within 10 minutes that failed, were cancelled or were left unpaid, which is the trail card testing leaves. For each burst it shows when it started, how long it ran, how many orders, the range of their totals, how many different email addresses and visitor addresses, and the payment method. If there were none, it says so, and still counts your failed orders. It only reads your orders: nothing is changed, and nothing leaves your site. On a store with a great many orders it reads the newest first, stops after 20 seconds (5 on that first look, which runs by itself), and says how far back it got.
 
 **Card-testing alerts for WooCommerce.** Card testing is bots trying stolen cards on your checkout, and it shows up as a burst of failed payments. When 10 or more payments fail within 24 hours, Ropeline warns you on its Overview, in the WordPress Dashboard and in a red alert at the top of every admin screen, with what to do next. When 10 fail within an hour, it also emails you (at most once a day), because attacks often start at night. (Stopping the attack itself is part of Ropeline Pro.)
 
@@ -49,6 +51,10 @@ Step-by-step pictures, and how to add Ropeline Pro, are at [getropeline.com/inst
 
 == Frequently Asked Questions ==
 
+= Was my store card-tested? =
+
+Open Ropeline > Overview on a WooCommerce store and look at "Was your store card-tested?". Ropeline reads your orders from the last 90 days and lists every burst of 5 or more failed, cancelled or unpaid orders within 10 minutes, with the day the most of them came. A burst like that is the trail card testing leaves, though a busy sale or a payment outage can leave one too: many different email addresses, small totals and few visitor addresses point to bots. "Check again" reads the orders again whenever you like. The report needs WooCommerce, and nothing in it leaves your site.
+
 = Will it block real people? =
 
 It is built not to, and every block comes with a way out:
@@ -67,7 +73,7 @@ Use "reset your password" on the login page: it lets you in right away. If you c
 
 = Do I need WooCommerce? =
 
-No. Ropeline works on any WordPress site. On WooCommerce stores it also protects the My Account login.
+No. Ropeline works on any WordPress site. On WooCommerce stores it also protects the My Account login, and the card-testing look-back and alerts, which read WooCommerce's orders, switch on.
 
 = My site is behind Cloudflare, a load balancer or another proxy. =
 
@@ -122,6 +128,9 @@ Ropeline connects to one outside service, and only if you switch it on. It never
 Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
 
 == Changelog ==
+
+= 0.3.9 =
+* Was your store card-tested? Ropeline now reads your last 90 days of WooCommerce orders and lists every burst of failed, cancelled or unpaid orders: when, how many, and from how many addresses.
 
 = 0.3.8 =
 * A new name and description that lead with WooCommerce card-testing alerts. How the plugin works hasn't changed.
