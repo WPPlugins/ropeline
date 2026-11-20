@@ -4,7 +4,7 @@ Tags: woocommerce, card testing, login security, limit login attempts, security
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.9
+Stable tag: 0.3.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,7 +69,7 @@ It is built not to, and every block comes with a way out:
 
 = I locked myself out. =
 
-Use "reset your password" on the login page: it lets you in right away. If you can't, add `define( 'ROPELINE_OFF', true );` to wp-config.php, or rename the wp-content/plugins/ropeline folder. Either one stops all blocking at once and keeps your settings and history. Remove it once you're back in.
+Use "reset your password" on the login page: it lets you in right away. If you can't, add `define( 'ROPELINE_OFF', true );` to wp-config.php, or rename the wp-content/plugins/ropeline folder. Either one stops all blocking at once and keeps your settings and history. Remove it once you're back in. Have a server command line? `wp ropeline unlock YOUR.IP.ADDRESS` lets that address in again.
 
 = Do I need WooCommerce? =
 
@@ -128,6 +128,9 @@ Ropeline connects to one outside service, and only if you switch it on. It never
 Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
 
 == Changelog ==
+
+= 0.3.10 =
+* Locked out with a server command line? wp ropeline unlock lets that IP address or email in again.
 
 = 0.3.9 =
 * Was your store card-tested? Ropeline now reads your last 90 days of WooCommerce orders and lists every burst of failed, cancelled or unpaid orders: when, how many, and from how many addresses.
