@@ -1,18 +1,18 @@
 === Ropeline – Login Protection & Card-Testing Alerts for WooCommerce ===
 Contributors: spooshx
-Tags: woocommerce, card testing, login security, limit login attempts, security
+Tags: woocommerce, card testing, fraud, limit login attempts, login security
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.10
+Stable tag: 0.3.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Stops login bots, warns you when bots test stolen cards at your WooCommerce checkout, and finds fake accounts, without locking out real people.
+Was your WooCommerce store card-tested? Checks 90 days of orders, warns you when card testing starts, stops login bots and finds fake accounts.
 
 == Description ==
 
-Bots test stolen cards on WooCommerce checkouts, make fake accounts and guess WordPress passwords all day. Ropeline tells you when it's happening, and stands at the door.
+Bots test stolen cards on WooCommerce checkouts, make fake accounts and guess WordPress passwords all day. Often the first sign is a pile of failed orders, or a warning from the payment provider. Ropeline shows you whether it already happened to your store, warns you when it starts again, and stands at the login door.
 
 **Was your store card-tested? A 90-day look-back.** The first time you open Ropeline, it reads your store's own WooCommerce orders from the last 90 days and looks for bursts: 5 or more orders within 10 minutes that failed, were cancelled or were left unpaid, which is the trail card testing leaves. For each burst it shows when it started, how long it ran, how many orders, the range of their totals, how many different email addresses and visitor addresses, and the payment method. If there were none, it says so, and still counts your failed orders. It only reads your orders: nothing is changed, and nothing leaves your site. On a store with a great many orders it reads the newest first, stops after 20 seconds (5 on that first look, which runs by itself), and says how far back it got.
 
@@ -46,8 +46,9 @@ Step-by-step pictures, and how to add Ropeline Pro, are at [getropeline.com/inst
 
 == Screenshots ==
 
-1. The Overview: bots stopped, and every failed login and lockout in plain English, with an "Always let in" button.
-2. Settings: login protection and learning mode, with safe defaults.
+1. "Was your store card-tested?": the 90-day look-back lists each burst of failed, cancelled or unpaid orders, with how many email and visitor addresses were behind it.
+2. The Overview: bots stopped, and every failed login and lockout in plain English, with an "Always let in" button.
+3. Settings: login protection and learning mode, with safe defaults.
 
 == Frequently Asked Questions ==
 
@@ -128,6 +129,9 @@ Ropeline connects to one outside service, and only if you switch it on. It never
 Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
 
 == Changelog ==
+
+= 0.3.11 =
+* When card testing hits your store, the alert email now offers a free 20-minute setup call with the person who builds Ropeline, while those calls last.
 
 = 0.3.10 =
 * Locked out with a server command line? wp ropeline unlock lets that IP address or email in again.

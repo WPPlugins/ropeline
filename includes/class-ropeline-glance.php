@@ -85,6 +85,7 @@ class Ropeline_Glance {
 			'',
 			__( 'The free Ropeline plugin guards your login, not your checkout. Ropeline Pro stops card testing at checkout by itself. Try it free for a week, no card:', 'ropeline' ),
 			Ropeline_Admin::trial_url(),
+			__( 'Rather not set it up alone? When you start the free week, you can ask the person who builds Ropeline to set it up with you on a screen-share, while those calls last.', 'ropeline' ),
 			'',
 			__( 'Ropeline sends this at most once a day. To stop these emails, untick "Email me when payments start failing in a burst" in Ropeline\'s settings:', 'ropeline' ),
 			admin_url( 'admin.php?page=ropeline-settings' ),
