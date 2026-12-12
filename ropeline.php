@@ -3,7 +3,7 @@
  * Plugin Name:       Ropeline – Login Protection & Card-Testing Alerts for WooCommerce
  * Plugin URI:        https://getropeline.com
  * Description:       Stops login bots, warns you when bots test stolen cards at your WooCommerce checkout, and finds fake accounts, without locking out real people.
- * Version:           0.3.11
+ * Version:           0.3.12
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Ropeline
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ROPELINE_VERSION', '0.3.11' );
+define( 'ROPELINE_VERSION', '0.3.12' );
 define( 'ROPELINE_FILE', __FILE__ );
 define( 'ROPELINE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ROPELINE_URL', plugin_dir_url( __FILE__ ) );

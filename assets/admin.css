@@ -10,6 +10,7 @@
 .ropeline .ropeline-banner--learning { border-color: #b8860b; background: #fdf6e3; }
 .ropeline .ropeline-banner--live { border-color: #1d7149; background: #e9f5ee; }
 .ropeline .ropeline-banner--review { border-color: #2271b1; background: #f0f6fc; }
+.ropeline .ropeline-banner--pro { border-color: #c3c4c7; background: #f6f7f7; }
 .ropeline .ropeline-review-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; vertical-align: middle; }
 
 .ropeline .ropeline-doors {

@@ -108,7 +108,8 @@ class Ropeline_Glance {
 	}
 
 	/**
-	 * The Dashboard widget: this week in one line, then each door.
+	 * The Dashboard widget: this week in one line, then what needs looking at. It never mentions
+	 * Ropeline Pro: that stays on Ropeline's own screens.
 	 */
 	public static function widget() {
 		$counts  = Ropeline_Log::counts( 7 );

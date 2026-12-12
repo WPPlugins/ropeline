@@ -390,10 +390,12 @@ class Ropeline_Lookback {
 	 * The Overview's "Was your store card-tested?" box.
 	 *
 	 * @param bool|null $woo Whether WooCommerce is here; null to look.
+	 * @param bool      $ask Whether it may offer Ropeline Pro (it does when it found bursts).
+	 * @return bool Whether it did.
 	 */
-	public static function overview( $woo = null ) {
+	public static function overview( $woo = null, $ask = true ) {
 		if ( ! current_user_can( Ropeline_Admin::CAP ) ) {
-			return;
+			return false;
 		}
 		$woo = null === $woo ? self::has_woocommerce() : (bool) $woo;
 		if ( ! $woo ) {
@@ -403,11 +405,12 @@ class Ropeline_Lookback {
 				<p><?php esc_html_e( 'This report reads a store\'s WooCommerce orders, so it needs WooCommerce, which isn\'t active on this site.', 'ropeline' ); ?></p>
 			</div>
 			<?php
-			return;
+			return false;
 		}
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			return;
+			return false;
 		}
+		$asked = false;
 		$last  = self::current();
 		$found = $last ? (int) $last['found'] : 0;
 		?>
@@ -441,7 +444,7 @@ class Ropeline_Lookback {
 					</p>
 				<?php endif; ?>
 				<?php self::table( $last ); ?>
-				<?php self::what_ropeline_does( $found ); ?>
+				<?php $asked = self::what_ropeline_does( $found, $ask ); ?>
 			<?php endif; ?>
 			<p class="description">
 				<?php
@@ -457,6 +460,7 @@ class Ropeline_Lookback {
 			</p>
 		</div>
 		<?php
+		return $asked;
 	}
 
 	/**
@@ -654,15 +658,19 @@ class Ropeline_Lookback {
 	}
 
 	/**
-	 * One honest line: what this free plugin does about card testing, and what Ropeline Pro adds.
+	 * One honest line: what this free plugin does about card testing and what it doesn't. When bursts
+	 * were found, and nothing above it on the page offered Ropeline Pro, also what Pro adds.
 	 *
-	 * @param int $found Bursts in the report.
+	 * @param int  $found Bursts in the report.
+	 * @param bool $ask   Whether it may offer Ropeline Pro.
+	 * @return bool Whether it did.
 	 */
-	private static function what_ropeline_does( $found ) {
+	private static function what_ropeline_does( $found, $ask ) {
 		if ( apply_filters( 'ropeline_guards_checkout', false ) ) {
 			echo '<p>' . esc_html__( 'Ropeline Pro\'s checkout protection is switched on for this store.', 'ropeline' ) . '</p>';
-			return;
+			return false;
 		}
+		$ask  = $ask && $found;
 		$free = sprintf(
 			/* translators: %s: number of failed payments */
 			__( 'From here on, this free plugin warns you in wp-admin when %s or more payments fail within 24 hours.', 'ropeline' ),
@@ -676,23 +684,27 @@ class Ropeline_Lookback {
 				number_format_i18n( Ropeline_Glance::CARD_TESTING )
 			);
 		}
+		$not = __( 'It doesn\'t stop the bots.', 'ropeline' );
 		$pro = sprintf(
 			/* translators: 1: number of failed payments, 2: number of failed payments, 3: number of hours */
-			__( 'It doesn\'t stop the bots. Ropeline Pro does: after %1$s failed payments in an hour from one connection or email address it pauses that shopper\'s checkout for an hour, and after %2$s across your store in an hour it only takes orders from shoppers who opened your checkout page, for %3$s hours.', 'ropeline' ),
+			__( 'Ropeline Pro does: after %1$s failed payments in an hour from one connection or email address it pauses that shopper\'s checkout for an hour, and after %2$s across your store in an hour it only takes orders from shoppers who opened your checkout page, for %3$s hours.', 'ropeline' ),
 			number_format_i18n( self::PRO_FAILS ),
 			number_format_i18n( self::PRO_ATTACK ),
 			number_format_i18n( self::PRO_ATTACK_HOURS )
 		);
 		?>
 		<p>
-			<?php echo esc_html( $free . ' ' . $pro ); ?>
-			<a href="<?php echo esc_url( Ropeline_Admin::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for a week, no card', 'ropeline' ); ?></a>
-			<?php if ( $found ) : ?>
+			<?php echo esc_html( $free . ' ' . $not . ( $ask ? ' ' . $pro : '' ) ); ?>
+			<?php if ( $ask ) : ?>
+				<a class="button button-primary" href="<?php echo esc_url( Ropeline_Admin::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for a week, no card', 'ropeline' ); ?></a>
 				&middot;
+			<?php endif; ?>
+			<?php if ( $found ) : ?>
 				<a href="https://getropeline.com/card-testing" target="_blank" rel="noopener"><?php esc_html_e( 'What to do after card testing', 'ropeline' ); ?></a>
 			<?php endif; ?>
 		</p>
 		<?php
+		return (bool) $ask;
 	}
 
 	/**

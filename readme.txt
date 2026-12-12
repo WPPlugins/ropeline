@@ -2,9 +2,9 @@
 Contributors: spooshx
 Tags: woocommerce, card testing, fraud, limit login attempts, login security
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.3.11
+Stable tag: 0.3.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,9 +32,9 @@ Password reset emails are limited too, so bots cannot flood anyone's inbox.
 
 **Plain English.** The Overview shows every failed login and lockout with its address, an "Always let in" button and a one-click Unlock box. A Dashboard widget sums up the week.
 
-**Free, with no limits.** Everything above is in this plugin, free, with no trial and no account. It never contacts Ropeline.
+**Free, with no limits.** Everything above is in this plugin, free, with no trial and no account. The plugin itself makes no calls to Ropeline.
 
-**Ropeline Pro (optional, paid).** A separate add-on from [getropeline.com](https://getropeline.com/#pricing), with a 14-day free trial: leaked-password checks, hidden usernames, card-testing protection for WooCommerce checkout, fake-signup and spam blocking for comments, reviews and contact forms, one-click fake-account cleanup, verified AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network, where sites warn each other about the bots they stop. This plugin works fully without it.
+**Ropeline Pro (optional, paid).** A separate add-on from [getropeline.com](https://getropeline.com/#pricing), free for a week with no card: leaked-password checks, hidden usernames, card-testing protection for WooCommerce checkout, fake-signup and spam blocking for comments, reviews and contact forms, one-click fake-account cleanup, verified AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network, where sites warn each other about the bots they stop. This plugin works fully without it.
 
 == Installation ==
 
@@ -98,11 +98,11 @@ The login limit is in Settings. Developers can also use the `ropeline_login_lock
 
 = Is there a paid version? =
 
-Yes: Ropeline Pro, a separate add-on with a 14-day free trial, from getropeline.com. It adds leaked-password checks, hidden usernames, checkout, signup, spam and AI-shopper protection, skimmer alerts, weekly reports and the Ropeline Network. If a trial or plan ends, Pro switches its features off and this plugin keeps protecting your logins as before.
+Yes: Ropeline Pro, a separate add-on from getropeline.com, free for a week with no card. It adds leaked-password checks, hidden usernames, checkout, signup, spam and AI-shopper protection, skimmer alerts, weekly reports and the Ropeline Network. When the free week or a plan ends, Pro switches its features off and this plugin keeps protecting your logins as before.
 
 = Is Ropeline a limit login attempts plugin? =
 
-Yes, and a bit more. Like other limit login attempts plugins, it locks out an address after too many wrong passwords. It also stops botnets that spread their guesses over thousands of addresses (an account under attack only opens on devices that logged in before), covers XML-RPC and WooCommerce's My Account login, starts in a 7-day learning mode, and gives every real person stopped by a limit a way back in. There are no ads, no account to make, and nothing is sent to Ropeline.
+Yes, and a bit more. Like other limit login attempts plugins, it locks out an address after too many wrong passwords. It also stops botnets that spread their guesses over thousands of addresses (an account under attack only opens on devices that logged in before), covers XML-RPC and WooCommerce's My Account login, starts in a 7-day learning mode, and gives every real person stopped by a limit a way back in. There's no account to make, and the plugin itself makes no calls to Ropeline.
 
 = Does it work with Wordfence, Solid Security or other security plugins? =
 
@@ -118,17 +118,31 @@ It shouldn't. Ropeline is plain, readable PHP: no encoded or hidden code, nothin
 
 == External services ==
 
-Ropeline connects to one outside service, and only if you switch it on. It never contacts Ropeline itself: getropeline.com only opens in your browser when you click a link or button to it.
+Ropeline works with two outside services, and uses neither unless you choose to. getropeline.com only opens in your browser when you click a link or button to it. Cloudflare Turnstile is off until you add your own keys. The plugin itself makes no calls to Ropeline, and none to anyone else until you add Turnstile keys.
 
-**getropeline.com, only when you click.** The "Try Pro" links open Ropeline Pro's checkout in your browser and tell it the address of this site's Ropeline settings (and the plan that fits: Site, or a store plan for your store's paid orders in the last 30 days), so the page after checkout can send your new key back here. A key sent back is kept only if you click "Save my key", for Ropeline Pro to use when you install it. "Download Ropeline Pro" sends that key to getropeline.com, which checks it's in its free trial or paid. [Privacy](https://getropeline.com/privacy), [Terms](https://getropeline.com/terms).
+**1. getropeline.com** (Ropeline's own website). Nothing is sent in the background: its links and buttons open it in your browser, so it gets what any website you open gets, such as your IP address and which site the link was on. Besides that:
 
-**Cloudflare Turnstile** (challenges.cloudflare.com), only if you add Turnstile keys in Settings, and only when a visitor stopped by a limit opens the "prove you're human" page. That page loads Cloudflare's Turnstile script in the visitor's browser, and your site sends the one-time token and your secret key to Cloudflare to confirm it. [Terms](https://www.cloudflare.com/website-terms/), [Turnstile privacy addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
+* The "Try Pro" links open a page where you can start a free week of Ropeline Pro. They send the plan that fits your site (Site, or a store plan for your store's paid orders in the last 30 days; the number of orders isn't sent) and the address of this site's Ropeline settings, so the page can send your new key back here. They don't say which link you clicked. To start the free week, the page asks for your email address. A key sent back is kept only if you click "Save my key", for Ropeline Pro to use when you install it.
+* "Download Ropeline Pro", which shows once you've saved a key, sends that key, so the site can check that it's live.
+* The guides ("What to do now", "How to install it") get nothing more.
+
+[Terms](https://getropeline.com/terms), [Privacy](https://getropeline.com/privacy).
+
+**2. Cloudflare Turnstile** (challenges.cloudflare.com), for the optional "prove you're human" check. It's used only once you add Turnstile keys in Settings, and only when a visitor stopped by a limit opens the "prove you're human" page.
+
+* That page loads Cloudflare's Turnstile script in the visitor's browser. Cloudflare gets your Turnstile site key, and what it uses to tell people from bots, such as the visitor's IP address and browser details.
+* When the visitor sends the page, your site sends Cloudflare the one-time token from the check and your Turnstile secret key, to confirm it.
+
+[Terms](https://www.cloudflare.com/website-terms/), [Turnstile privacy addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
 
 == Privacy ==
 
-Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. Nothing is sent to Ropeline.
+Ropeline keeps a log of what it stopped and watched, with the visitor's IP address and, for failed logins, the username tried. The log is deleted after 30 days. Lockout counters expire within a day. When someone logs in, Ropeline sets a cookie (ropeline_device_ followed by the user's ID) that marks the browser as one they use, so it still works if their account is ever under attack; it holds a timestamp and a signature, nothing else, and lasts a year. Someone who passes the optional "prove you're human" check gets a ropeline_human cookie with a timestamp and a signature that lasts an hour. The plugin itself makes no calls to Ropeline, and none of this is sent there.
 
 == Changelog ==
+
+= 0.3.12 =
+* The Overview mentions Ropeline Pro in one place at a time, and a busy week may offer a free week there, with Not now and Don't show again. The readme names both outside services.
 
 = 0.3.11 =
 * When card testing hits your store, the alert email now offers a free 20-minute setup call with the person who builds Ropeline, while those calls last.

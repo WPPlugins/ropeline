@@ -27,6 +27,13 @@ class Ropeline_Admin {
 	const REVIEW_URL   = 'https://wordpress.org/support/plugin/ropeline/reviews/#new-post';
 
 	/**
+	 * The free-week Pro prompt on the Overview: where the owner's answer is kept, and how many bots
+	 * the login must have stopped in the last 7 days before it shows.
+	 */
+	const PRO_PROMPT       = 'ropeline_pro_prompt';
+	const PRO_PROMPT_AFTER = 20;
+
+	/**
 	 * Ropeline Pro's free trial, started from here: getropeline.com, where checkout is; the key
 	 * its welcome page sends back before Pro is installed, kept for Pro to take when it's activated;
 	 * a key's shape; and the store plans by the most paid orders in 30 days each is for (as in
@@ -54,6 +61,7 @@ class Ropeline_Admin {
 		add_action( 'admin_post_ropeline_dismiss_proxy', array( __CLASS__, 'handle_dismiss_proxy' ) );
 		add_action( 'admin_post_ropeline_go_live', array( __CLASS__, 'handle_go_live' ) );
 		add_action( 'admin_post_ropeline_review', array( __CLASS__, 'handle_review' ) );
+		add_action( 'admin_post_ropeline_pro_prompt', array( __CLASS__, 'handle_pro_prompt' ) );
 		add_action( 'admin_post_ropeline_save_pro_key', array( __CLASS__, 'handle_save_pro_key' ) );
 		add_action( 'admin_post_ropeline_forget_pro_key', array( __CLASS__, 'handle_forget_pro_key' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
@@ -212,16 +220,26 @@ class Ropeline_Admin {
 		$doors  = self::doors();
 		$counts = Ropeline_Log::counts( 7 );
 		$events = Ropeline_Log::recent( 50 );
+		// The page asks about Ropeline Pro in one place at most: the first below with a reason to. With
+		// a key waiting, the only thing left is the last step (waiting_key_box()), so nothing asks.
+		$asked = '' !== self::waiting_pro_key();
 		?>
 		<div class="wrap ropeline">
 			<h1><?php esc_html_e( 'Ropeline', 'ropeline' ); ?></h1>
 			<?php self::notices(); ?>
 			<?php self::proxy_notice(); ?>
 			<?php do_action( 'ropeline_overview_top' ); ?>
-			<?php self::card_testing_banner(); ?>
+			<?php $asked = self::card_testing_banner( ! $asked ) || $asked; ?>
 			<?php self::status_banner(); ?>
-			<?php self::review_ask(); ?>
-			<?php Ropeline_Lookback::overview(); ?>
+			<?php
+			// When the Pro prompt shows, the review ask waits for another page load.
+			if ( self::pro_prompt() ) {
+				$asked = true;
+			} else {
+				self::review_ask();
+			}
+			$asked = Ropeline_Lookback::overview( null, ! $asked ) || $asked;
+			?>
 			<?php
 			if ( has_action( 'ropeline_meter' ) ) {
 				do_action( 'ropeline_meter' );
@@ -257,9 +275,9 @@ class Ropeline_Admin {
 
 			<?php do_action( 'ropeline_overview_notes' ); ?>
 
-			<?php Ropeline_Accounts::overview(); ?>
+			<?php $asked = Ropeline_Accounts::overview( ! $asked ) || $asked; ?>
 
-			<?php self::pro_teaser(); ?>
+			<?php self::pro_teaser( ! $asked ); ?>
 
 			<h2><?php esc_html_e( 'Activity', 'ropeline' ); ?></h2>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ropeline-unlock">
@@ -460,10 +478,13 @@ class Ropeline_Admin {
 
 	/**
 	 * A warning when WooCommerce's failed payments look like card testing and nothing guards checkout.
+	 *
+	 * @param bool $ask Whether it may also offer Ropeline Pro.
+	 * @return bool Whether it did.
 	 */
-	private static function card_testing_banner() {
+	private static function card_testing_banner( $ask ) {
 		if ( ! Ropeline_Glance::card_testing_suspected() ) {
-			return;
+			return false;
 		}
 		$failed = Ropeline_Glance::failed_payments();
 		?>
@@ -481,10 +502,13 @@ class Ropeline_Admin {
 			</strong>
 			<?php esc_html_e( 'A burst like this is often card testing: bots trying stolen cards on your checkout. Don\'t ship orders that look odd, and turn on your payment provider\'s fraud rules.', 'ropeline' ); ?>
 			<a href="https://getropeline.com/card-testing" target="_blank" rel="noopener"><?php esc_html_e( 'What to do now', 'ropeline' ); ?></a>
-			&middot;
-			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro stops it automatically (a free week, no card)', 'ropeline' ); ?></a>
+			<?php if ( $ask ) : ?>
+				&middot;
+				<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro stops it automatically (a free week, no card)', 'ropeline' ); ?></a>
+			<?php endif; ?>
 		</div>
 		<?php
+		return (bool) $ask;
 	}
 
 	/**
@@ -567,6 +591,96 @@ class Ropeline_Admin {
 			exit;
 		}
 		self::back( 'overview', 'review_never' );
+	}
+
+	/**
+	 * Bots stopped at the login in the last 7 days: the Pro prompt's number, and when it shows.
+	 *
+	 * @return int
+	 */
+	public static function login_stopped_week() {
+		$counts = Ropeline_Log::counts( 7 );
+		return isset( $counts['login']['blocked'] ) ? (int) $counts['login']['blocked'] : 0;
+	}
+
+	/**
+	 * Whether to show the free-week Pro prompt: to someone who manages Ropeline, on a site without
+	 * Ropeline Pro or a key waiting for it, out of learning mode, not in a card-testing burst (that has
+	 * its own banner), once the login stopped PRO_PROMPT_AFTER or more bots in 7 days, and unless the
+	 * owner said "Don't show again" or "Not now" less than a month ago.
+	 *
+	 * @return bool
+	 */
+	public static function pro_prompt_due() {
+		if ( ! current_user_can( self::CAP ) || self::pro_active() || '' !== self::waiting_pro_key() || Ropeline_Settings::is_learning() ) {
+			return false;
+		}
+		$answer = get_option( self::PRO_PROMPT, array() );
+		$answer = is_array( $answer ) ? $answer : array();
+		if ( ! empty( $answer['never'] ) || ( ! empty( $answer['later'] ) && (int) $answer['later'] > time() ) ) {
+			return false;
+		}
+		return ! Ropeline_Glance::card_testing_suspected() && self::login_stopped_week() >= self::PRO_PROMPT_AFTER;
+	}
+
+	/**
+	 * A calm word about Ropeline Pro on the Overview, with this week's own number (pro_prompt_due()).
+	 * Stores hear about checkout protection, other sites about leaked passwords. Three answers: try Pro
+	 * for a week with no card, not now (a month), or don't show again.
+	 *
+	 * @param bool|null $woo Whether WooCommerce is on (tests pass it); null to check.
+	 * @return bool Whether it showed.
+	 */
+	public static function pro_prompt( $woo = null ) {
+		if ( ! self::pro_prompt_due() ) {
+			return false;
+		}
+		$woo     = null === $woo ? Ropeline_Lookback::has_woocommerce() : (bool) $woo;
+		$stopped = self::login_stopped_week();
+		if ( $woo ) {
+			/* translators: %s: number of bots */
+			$title = sprintf( _n( 'Ropeline stopped %s bot at your store\'s login this week.', 'Ropeline stopped %s bots at your store\'s login this week.', $stopped, 'ropeline' ), number_format_i18n( $stopped ) );
+			$text  = sprintf(
+				/* translators: 1: number of failed payments, 2: number of failed payments, 3: number of hours */
+				__( 'Your checkout is the other door bots try, with stolen cards. Ropeline Pro guards it: after %1$s failed payments in an hour from one connection or email address it pauses that shopper\'s checkout for an hour, and after %2$s across your store in an hour it only takes orders from shoppers who opened your checkout page, for %3$s hours.', 'ropeline' ),
+				number_format_i18n( Ropeline_Lookback::PRO_FAILS ),
+				number_format_i18n( Ropeline_Lookback::PRO_ATTACK ),
+				number_format_i18n( Ropeline_Lookback::PRO_ATTACK_HOURS )
+			);
+		} else {
+			/* translators: %s: number of bots */
+			$title = sprintf( _n( 'Ropeline stopped %s bot at your login this week.', 'Ropeline stopped %s bots at your login this week.', $stopped, 'ropeline' ), number_format_i18n( $stopped ) );
+			$text  = __( 'Bots that keep guessing often bring passwords leaked from other sites\' data breaches. Ropeline Pro refuses passwords that are already leaked, and hides your usernames, so bots don\'t know whom to guess.', 'ropeline' );
+		}
+		?>
+		<div class="ropeline-banner ropeline-banner--pro">
+			<strong><?php echo esc_html( $title ); ?></strong>
+			<?php echo esc_html( $text . ' ' . __( 'Everything Ropeline does for you now stays free.', 'ropeline' ) ); ?>
+			<span class="ropeline-review-actions">
+				<a class="button button-small button-primary" href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for a week, no card', 'ropeline' ); ?></a>
+				<?php
+				self::post_button( 'ropeline_pro_prompt', __( 'Not now', 'ropeline' ), array( 'answer' => 'later' ) );
+				self::post_button( 'ropeline_pro_prompt', __( 'Don\'t show again', 'ropeline' ), array( 'answer' => 'never' ) );
+				?>
+			</span>
+		</div>
+		<?php
+		return true;
+	}
+
+	/**
+	 * The owner's answer to the Pro prompt: "Not now" waits a month; anything else is "Don't show again".
+	 */
+	public static function handle_pro_prompt() {
+		self::require_cap();
+		check_admin_referer( 'ropeline_pro_prompt' );
+		$answer = isset( $_POST['answer'] ) ? sanitize_key( wp_unslash( $_POST['answer'] ) ) : '';
+		if ( 'later' === $answer ) {
+			update_option( self::PRO_PROMPT, array( 'later' => time() + 30 * DAY_IN_SECONDS ), false );
+			self::back( 'overview', 'pro_prompt_later' );
+		}
+		update_option( self::PRO_PROMPT, array( 'never' => time() ), false );
+		self::back( 'overview', 'pro_prompt_never' );
 	}
 
 	/**
@@ -713,6 +827,12 @@ class Ropeline_Admin {
 			case 'review_never':
 				$msg = __( 'Got it. Ropeline won\'t ask again.', 'ropeline' );
 				break;
+			case 'pro_prompt_later':
+				$msg = __( 'No problem. You won\'t see that message for a month.', 'ropeline' );
+				break;
+			case 'pro_prompt_never':
+				$msg = __( 'Got it. You won\'t see that message again.', 'ropeline' );
+				break;
 			case 'pro_key':
 				$msg = __( 'Your Ropeline Pro key is saved. Last step: install Ropeline Pro (below), and it switches on with this key.', 'ropeline' );
 				break;
@@ -802,7 +922,8 @@ class Ropeline_Admin {
 	/**
 	 * Where to start a free week of Ropeline Pro (no card), on the plan that fits this site. Once the
 	 * key is made, getropeline.com offers to send it back to this site's Ropeline settings. The page
-	 * also links to the 14-day trial with a card.
+	 * also links to the 14-day trial with a card. The link is the same wherever it's shown: it never
+	 * says where it was clicked (WordPress.org's plugin guidelines 7 and 11).
 	 *
 	 * @return string
 	 */
@@ -915,14 +1036,20 @@ class Ropeline_Admin {
 	}
 
 	/**
-	 * What Ropeline Pro adds, on the Overview, for sites without it.
+	 * What Ropeline Pro adds, on the Overview, for sites without it; or, with a key waiting for it,
+	 * the last step.
+	 *
+	 * @param bool $ask Whether it may offer Pro: not when something above already did.
 	 */
-	private static function pro_teaser() {
+	private static function pro_teaser( $ask ) {
 		if ( self::pro_active() ) {
 			return;
 		}
 		if ( '' !== self::waiting_pro_key() ) {
 			self::waiting_key_box();
+			return;
+		}
+		if ( ! $ask ) {
 			return;
 		}
 		?>

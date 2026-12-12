@@ -357,11 +357,15 @@ class Ropeline_Accounts {
 
 	/**
 	 * The Overview's "Fake accounts" box.
+	 *
+	 * @param bool $ask Whether it may offer Ropeline Pro (it does when it found fake accounts).
+	 * @return bool Whether it did.
 	 */
-	public static function overview() {
+	public static function overview( $ask = true ) {
 		if ( ! current_user_can( 'list_users' ) ) {
-			return;
+			return false;
 		}
+		$asked   = false;
 		$last    = self::current();
 		$reasons = self::reasons();
 		?>
@@ -412,7 +416,8 @@ class Ropeline_Accounts {
 					 */
 					do_action( 'ropeline_fake_accounts', $last );
 					?>
-				<?php else : ?>
+				<?php elseif ( $ask ) : ?>
+					<?php $asked = true; ?>
 					<p>
 						<?php esc_html_e( 'Ropeline Pro deletes them in one click, after checking each again, and stops new fake signups at the door.', 'ropeline' ); ?>
 						<a href="<?php echo esc_url( Ropeline_Admin::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for a week, no card', 'ropeline' ); ?></a>
@@ -422,6 +427,7 @@ class Ropeline_Accounts {
 			<p class="description"><?php esc_html_e( 'Only customer and subscriber accounts with no orders, posts or approved comments can count as fake. Staff accounts never do.', 'ropeline' ); ?></p>
 		</div>
 		<?php
+		return $asked;
 	}
 
 	/**
