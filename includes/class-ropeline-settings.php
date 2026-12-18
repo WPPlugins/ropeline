@@ -24,6 +24,7 @@ class Ropeline_Settings {
 		$defaults = array(
 			'login'           => true,
 			'login_limit'     => 5,       // Failed logins from one address, inside 15 minutes, before a lockout.
+			'checkout_lock'   => true,    // Lock an address out of WooCommerce checkout after 5 failed payments in an hour.
 			'card_alarm'      => true,    // Email the owner when WooCommerce payments start failing in a burst.
 			'learning'        => 'auto',  // auto = first 7 days, on = always watch, off = block now.
 			'trusted_proxies' => array(), // Load balancers or proxies allowed to pass on the visitor's address.
@@ -70,7 +71,7 @@ class Ropeline_Settings {
 		$input = is_array( $input ) ? $input : array();
 		$clean = self::defaults();
 
-		$switches = array( 'login', 'card_alarm' );
+		$switches = array( 'login', 'checkout_lock', 'card_alarm' );
 
 		/**
 		 * On/off settings, including any an add-on added.

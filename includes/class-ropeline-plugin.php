@@ -56,6 +56,7 @@ class Ropeline_Plugin {
 		Ropeline_Human::init();
 		Ropeline_Login_Shield::init();
 		Ropeline_Glance::init();
+		Ropeline_Checkout_Lock::init();
 		if ( is_admin() ) {
 			Ropeline_Admin::init();
 			Ropeline_Accounts::init();
@@ -183,7 +184,7 @@ class Ropeline_Plugin {
 	/**
 	 * Lets a customer in again after a lockout, once, without trusting them for good. Takes an
 	 * address (clears its lockouts and counters) or an email (clears the checkout pause on that
-	 * email, and the botnet guard on its account).
+	 * email and on the addresses it just ordered from, and the botnet guard on its account).
 	 *
 	 * @param string $who Address or email.
 	 * @return bool False when it is neither.
@@ -203,6 +204,11 @@ class Ropeline_Plugin {
 		if ( is_email( $who ) ) {
 			Ropeline_Limiter::unlock( 'checkout_email', $who );
 			Ropeline_Limiter::reset( 'payfail_email', $who );
+			// The owner knows a shopper's email, hardly ever their address, and that is what's locked.
+			foreach ( Ropeline_Checkout_Lock::addresses_of( $who ) as $ip ) {
+				Ropeline_Limiter::unlock( 'checkout', self::bucket( $ip ) );
+				Ropeline_Limiter::reset( 'payfail_ip', self::bucket( $ip ) );
+			}
 			$user = get_user_by( 'email', $who );
 			if ( $user ) {
 				Ropeline_Limiter::unlock( 'account', $user->ID );

@@ -52,12 +52,10 @@ class Ropeline_Lookback {
 	const SHOWN  = 10;
 
 	/**
-	 * What Ropeline Pro's checkout protection does, for the line under the report: failed payments
-	 * in an hour from one connection or email address before that shopper is paused, failed payments
-	 * in an hour across the store before attack mode, and how many hours attack mode lasts. The same
-	 * numbers as Ropeline_Checkout_Shield::limits() in Ropeline Pro; a test keeps them equal.
+	 * What Ropeline Pro's attack mode does, for the line under the report: failed payments in an hour
+	 * across the store before it starts, and how many hours it lasts. The same numbers as
+	 * Ropeline_Checkout_Shield::limits() in Ropeline Pro; a test keeps them equal.
 	 */
-	const PRO_FAILS        = 5;
 	const PRO_ATTACK       = 10;
 	const PRO_ATTACK_HOURS = 2;
 
@@ -658,6 +656,20 @@ class Ropeline_Lookback {
 	}
 
 	/**
+	 * What Ropeline Pro adds against card testing, after a line on this plugin's own checkout lock.
+	 *
+	 * @return string
+	 */
+	public static function what_pro_adds() {
+		return sprintf(
+			/* translators: 1: number of failed payments, 2: number of hours */
+			__( 'Bots that change address for every card can get around the lock. Ropeline Pro goes further: it also counts by email address, browser and customer account, and after %1$s failed payments across your store in an hour it only takes orders from shoppers who opened your checkout page, for %2$s hours.', 'ropeline' ),
+			number_format_i18n( self::PRO_ATTACK ),
+			number_format_i18n( self::PRO_ATTACK_HOURS )
+		);
+	}
+
+	/**
 	 * One honest line: what this free plugin does about card testing and what it doesn't. When bursts
 	 * were found, and nothing above it on the page offered Ropeline Pro, also what Pro adds.
 	 *
@@ -666,38 +678,32 @@ class Ropeline_Lookback {
 	 * @return bool Whether it did.
 	 */
 	private static function what_ropeline_does( $found, $ask ) {
-		if ( apply_filters( 'ropeline_guards_checkout', false ) ) {
-			echo '<p>' . esc_html__( 'Ropeline Pro\'s checkout protection is switched on for this store.', 'ropeline' ) . '</p>';
+		if ( Ropeline_Checkout_Lock::pro_has_it() ) {
+			echo '<p>' . esc_html( Ropeline_Checkout_Lock::in_words() ) . '</p>';
 			return false;
 		}
-		$ask  = $ask && $found;
-		$free = sprintf(
+		$ask   = $ask && $found;
+		$warns = sprintf(
 			/* translators: %s: number of failed payments */
-			__( 'From here on, this free plugin warns you in wp-admin when %s or more payments fail within 24 hours.', 'ropeline' ),
+			__( 'It also warns you in wp-admin when %s or more payments fail within 24 hours.', 'ropeline' ),
 			number_format_i18n( Ropeline_Glance::CARD_TESTING )
 		);
 		if ( Ropeline_Settings::get( 'card_alarm' ) ) {
-			$free = sprintf(
+			$warns = sprintf(
 				/* translators: 1: number of failed payments, 2: the same number */
-				__( 'From here on, this free plugin warns you in wp-admin when %1$s or more payments fail within 24 hours, and emails you when %2$s fail within an hour.', 'ropeline' ),
+				__( 'It also warns you in wp-admin when %1$s or more payments fail within 24 hours, and emails you when %2$s fail within an hour.', 'ropeline' ),
 				number_format_i18n( Ropeline_Glance::CARD_TESTING ),
 				number_format_i18n( Ropeline_Glance::CARD_TESTING )
 			);
 		}
-		$not = __( 'It doesn\'t stop the bots.', 'ropeline' );
-		$pro = sprintf(
-			/* translators: 1: number of failed payments, 2: number of failed payments, 3: number of hours */
-			__( 'Ropeline Pro does: after %1$s failed payments in an hour from one connection or email address it pauses that shopper\'s checkout for an hour, and after %2$s across your store in an hour it only takes orders from shoppers who opened your checkout page, for %3$s hours.', 'ropeline' ),
-			number_format_i18n( self::PRO_FAILS ),
-			number_format_i18n( self::PRO_ATTACK ),
-			number_format_i18n( self::PRO_ATTACK_HOURS )
-		);
+		$limit = $ask ? self::what_pro_adds() : __( 'Bots that change address for every card can get around the lock.', 'ropeline' );
+		$line  = __( 'From here on:', 'ropeline' ) . ' ' . Ropeline_Checkout_Lock::in_words() . ' ' . $warns . ' ' . $limit;
 		?>
 		<p>
-			<?php echo esc_html( $free . ' ' . $not . ( $ask ? ' ' . $pro : '' ) ); ?>
+			<?php echo esc_html( $line ); ?>
 			<?php if ( $ask ) : ?>
+				</p><p>
 				<a class="button button-primary" href="<?php echo esc_url( Ropeline_Admin::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try Pro free for a week, no card', 'ropeline' ); ?></a>
-				&middot;
 			<?php endif; ?>
 			<?php if ( $found ) : ?>
 				<a href="https://getropeline.com/card-testing" target="_blank" rel="noopener"><?php esc_html_e( 'What to do after card testing', 'ropeline' ); ?></a>

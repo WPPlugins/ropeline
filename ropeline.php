@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Ropeline – Login Protection & Card-Testing Alerts for WooCommerce
+ * Plugin Name:       Ropeline – Stop Card Testing & Login Bots for WooCommerce
  * Plugin URI:        https://getropeline.com
- * Description:       Stops login bots, warns you when bots test stolen cards at your WooCommerce checkout, and finds fake accounts, without locking out real people.
- * Version:           0.3.12
+ * Description:       Locks card testers out of your WooCommerce checkout, shows whether your store was already hit in the last 90 days, stops login bots and finds fake accounts.
+ * Version:           0.4.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Ropeline
@@ -11,12 +11,12 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       ropeline
  * WC requires at least: 8.5
- * WC tested up to:   11.1
+ * WC tested up to:   11.3
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ROPELINE_VERSION', '0.3.12' );
+define( 'ROPELINE_VERSION', '0.4.0' );
 define( 'ROPELINE_FILE', __FILE__ );
 define( 'ROPELINE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ROPELINE_URL', plugin_dir_url( __FILE__ ) );
@@ -28,6 +28,7 @@ require_once ROPELINE_DIR . 'includes/class-ropeline-plugin.php';
 require_once ROPELINE_DIR . 'includes/class-ropeline-human.php';
 require_once ROPELINE_DIR . 'includes/class-ropeline-login-shield.php';
 require_once ROPELINE_DIR . 'includes/class-ropeline-glance.php';
+require_once ROPELINE_DIR . 'includes/class-ropeline-checkout-lock.php';
 if ( is_admin() ) {
 	require_once ROPELINE_DIR . 'includes/class-ropeline-admin.php'; // It loads the fake-account check and the card-testing look-back too.
 }

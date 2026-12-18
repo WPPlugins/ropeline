@@ -118,6 +118,9 @@ class Ropeline_Admin {
 			__( 'When you log in, create an account or reset a password, Ropeline may record your IP address, the time, and what happened (for example, a failed login and the username that was tried). These records are kept for 30 days and used only to stop attacks.', 'ropeline' ),
 			__( 'When you log in, Ropeline sets a cookie named ropeline_device_ followed by your user number. It holds a timestamp and a signature, lasts a year, and lets you keep logging in from this browser if your account is ever under attack.', 'ropeline' ),
 		);
+		if ( Ropeline_Lookback::has_woocommerce() && ! in_array( Ropeline_Checkout_Lock::state(), array( 'pro', 'off' ), true ) ) {
+			$paragraphs[] = __( 'When you place an order, Ropeline notes with it the IP address it came from. If several payments from one address fail within an hour, Ropeline records that address for 30 days and stops it from checking out for an hour. This keeps criminals from testing stolen cards on this site.', 'ropeline' );
+		}
 		/**
 		 * Lets add-ons add to the suggested privacy policy wording.
 		 *
@@ -186,12 +189,16 @@ class Ropeline_Admin {
 	 * @return array
 	 */
 	private static function doors() {
+		$doors = array( 'login' => __( 'Login', 'ropeline' ) );
+		if ( Ropeline_Lookback::has_woocommerce() && ! Ropeline_Checkout_Lock::pro_has_it() ) {
+			$doors['checkout'] = __( 'Checkout', 'ropeline' );
+		}
 		/**
 		 * Doors shown on the Overview. Ropeline Pro adds the ones it guards.
 		 *
 		 * @param array $doors Key => label.
 		 */
-		return (array) apply_filters( 'ropeline_doors', array( 'login' => __( 'Login', 'ropeline' ) ) );
+		return (array) apply_filters( 'ropeline_doors', $doors );
 	}
 
 	/**
@@ -395,7 +402,7 @@ class Ropeline_Admin {
 			echo esc_html(
 				sprintf(
 					/* translators: 1: an IP address, 2: a header name, 3: an IP address */
-					__( 'Your visit reached WordPress from %1$s, but its %2$s header says it started at %3$s. If you use a service like Sucuri or QUIC.cloud, trust it so Ropeline sees each visitor\'s real address; otherwise every visitor looks the same. If you do not use one, ignore this.', 'ropeline' ),
+					__( 'Your visit reached WordPress from %1$s, but its %2$s header says it started at %3$s. Do you use a service like Sucuri or QUIC.cloud? Then trust it, so Ropeline sees each visitor\'s real address. Without that, all your visitors look the same, and one lockout would stop everyone.', 'ropeline' ),
 					$hint['remote'],
 					$hint['header'],
 					$hint['claimed']
@@ -403,13 +410,14 @@ class Ropeline_Admin {
 			);
 			?>
 			<?php self::post_button( 'ropeline_trust_proxy', __( 'Trust this proxy', 'ropeline' ), array( 'ip' => $hint['remote'] ) ); ?>
-			<?php self::post_button( 'ropeline_dismiss_proxy', __( 'Ignore', 'ropeline' ), array( 'ip' => $hint['remote'] ) ); ?>
+			<?php self::post_button( 'ropeline_dismiss_proxy', __( 'No, it isn\'t', 'ropeline' ), array( 'ip' => $hint['remote'] ) ); ?>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Hides the CDN question for one address.
+	 * The owner says there's no CDN: the question goes away for that address, and the checkout lock
+	 * may start (Ropeline_Checkout_Lock::look()).
 	 */
 	public static function handle_dismiss_proxy() {
 		self::require_cap();
@@ -462,7 +470,10 @@ class Ropeline_Admin {
 				/* translators: %s: time left, like "6 days" */
 				$title = sprintf( __( 'Learning mode: %s left.', 'ropeline' ), human_time_diff( time(), time() + $left ) );
 			}
-			$text  = __( 'Ropeline is watching and recording, but not blocking anyone yet. Check what it would stop below.', 'ropeline' );
+			$text  = Ropeline_Glance::locks_in_a_burst()
+				/* translators: %s: number of failed payments */
+				? sprintf( __( 'Ropeline is watching and recording, but not blocking anyone yet. Card testing is the exception: if %s payments fail within an hour, it locks those addresses out of checkout straight away. Check what it would stop below.', 'ropeline' ), number_format_i18n( Ropeline_Glance::CARD_TESTING ) )
+				: __( 'Ropeline is watching and recording, but not blocking anyone yet. Check what it would stop below.', 'ropeline' );
 			$class = 'ropeline-banner--learning';
 		} else {
 			$title = __( 'Ropeline is on.', 'ropeline' );
@@ -477,7 +488,8 @@ class Ropeline_Admin {
 	}
 
 	/**
-	 * A warning when WooCommerce's failed payments look like card testing and nothing guards checkout.
+	 * A warning when WooCommerce's failed payments look like card testing and Ropeline Pro doesn't guard
+	 * the checkout, with what this plugin is doing about it.
 	 *
 	 * @param bool $ask Whether it may also offer Ropeline Pro.
 	 * @return bool Whether it did.
@@ -500,11 +512,11 @@ class Ropeline_Admin {
 				);
 				?>
 			</strong>
-			<?php esc_html_e( 'A burst like this is often card testing: bots trying stolen cards on your checkout. Don\'t ship orders that look odd, and turn on your payment provider\'s fraud rules.', 'ropeline' ); ?>
+			<?php echo esc_html( __( 'A burst like this is often card testing: bots trying stolen cards on your checkout.', 'ropeline' ) . ' ' . Ropeline_Checkout_Lock::in_words() . ' ' . __( 'Don\'t ship orders that look odd, and turn on your payment provider\'s fraud rules.', 'ropeline' ) ); ?>
 			<a href="https://getropeline.com/card-testing" target="_blank" rel="noopener"><?php esc_html_e( 'What to do now', 'ropeline' ); ?></a>
 			<?php if ( $ask ) : ?>
 				&middot;
-				<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro stops it automatically (a free week, no card)', 'ropeline' ); ?></a>
+				<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Ropeline Pro goes further (a free week, no card)', 'ropeline' ); ?></a>
 			<?php endif; ?>
 		</div>
 		<?php
@@ -641,11 +653,10 @@ class Ropeline_Admin {
 			/* translators: %s: number of bots */
 			$title = sprintf( _n( 'Ropeline stopped %s bot at your store\'s login this week.', 'Ropeline stopped %s bots at your store\'s login this week.', $stopped, 'ropeline' ), number_format_i18n( $stopped ) );
 			$text  = sprintf(
-				/* translators: 1: number of failed payments, 2: number of failed payments, 3: number of hours */
-				__( 'Your checkout is the other door bots try, with stolen cards. Ropeline Pro guards it: after %1$s failed payments in an hour from one connection or email address it pauses that shopper\'s checkout for an hour, and after %2$s across your store in an hour it only takes orders from shoppers who opened your checkout page, for %3$s hours.', 'ropeline' ),
-				number_format_i18n( Ropeline_Lookback::PRO_FAILS ),
-				number_format_i18n( Ropeline_Lookback::PRO_ATTACK ),
-				number_format_i18n( Ropeline_Lookback::PRO_ATTACK_HOURS )
+				/* translators: 1: what this plugin does at checkout, 2: what Ropeline Pro adds */
+				__( 'Your checkout is the other door bots try, with stolen cards. %1$s %2$s', 'ropeline' ),
+				Ropeline_Checkout_Lock::in_words(),
+				Ropeline_Lookback::what_pro_adds()
 			);
 		} else {
 			/* translators: %s: number of bots */
@@ -866,7 +877,7 @@ class Ropeline_Admin {
 	private static function pro_text() {
 		?>
 		<p class="description">
-			<?php esc_html_e( 'Ropeline Pro adds leaked-password checks, hidden usernames, card-testing protection for checkout, fake-signup and spam blocking, one-click fake-account cleanup, AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network. Everything on this page stays free.', 'ropeline' ); ?>
+			<?php esc_html_e( 'Ropeline Pro adds leaked-password checks, hidden usernames, stronger card-testing protection for checkout, fake-signup and spam blocking, one-click fake-account cleanup, AI-shopper checks, card-skimmer alerts, a weekly report and the Ropeline Network. Everything on this page stays free.', 'ropeline' ); ?>
 			<a href="<?php echo esc_url( self::trial_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Try it free for a week, no card', 'ropeline' ); ?></a>
 		</p>
 		<?php
@@ -1055,10 +1066,10 @@ class Ropeline_Admin {
 		?>
 		<div class="ropeline-pro-teaser">
 			<h2><?php esc_html_e( 'Guard every door with Ropeline Pro', 'ropeline' ); ?></h2>
-			<p><?php esc_html_e( 'This free plugin guards your login. Ropeline Pro, a separate add-on, also:', 'ropeline' ); ?></p>
+			<p><?php echo esc_html( Ropeline_Lookback::has_woocommerce() ? __( 'This free plugin guards your login, and locks an address out of checkout when its payments keep failing. Ropeline Pro, a separate add-on, also:', 'ropeline' ) : __( 'This free plugin guards your login. Ropeline Pro, a separate add-on, also:', 'ropeline' ) ); ?></p>
 			<ul>
 				<li><?php esc_html_e( 'refuses passwords already leaked in data breaches, and hides your usernames from bots', 'ropeline' ); ?></li>
-				<li><?php esc_html_e( 'stops card testing at your WooCommerce checkout', 'ropeline' ); ?></li>
+				<li><?php esc_html_e( 'fights card testing on WooCommerce beyond one address: it counts failed payments by email, browser and account too, covers PayPal\'s buttons and saved cards, and has an attack mode for the whole store', 'ropeline' ); ?></li>
 				<li><?php esc_html_e( 'blocks fake signups, spam comments, fake reviews and contact-form spam, and deletes fake accounts already here in one click', 'ropeline' ); ?></li>
 				<li><?php esc_html_e( 'lets verified AI shoppers through, and joins the Ropeline Network, where sites warn each other about bots', 'ropeline' ); ?></li>
 				<li><?php esc_html_e( 'alerts you to card skimmers and emails a weekly report', 'ropeline' ); ?></li>
@@ -1115,6 +1126,26 @@ class Ropeline_Admin {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Card testing', 'ropeline' ); ?></th>
 						<td>
+							<?php
+							$limits = Ropeline_Checkout_Lock::limits();
+							/* translators: %s: number of failed payments */
+							$box( 'checkout_lock', sprintf( __( 'Lock an address out of checkout after %s failed payments in an hour', 'ropeline' ), number_format_i18n( $limits['fails'] ) ) );
+							?>
+							<p class="description">
+								<?php
+								switch ( Ropeline_Checkout_Lock::state() ) {
+									case 'pro':
+										esc_html_e( 'For WooCommerce stores. Ropeline Pro\'s own checkout protection, below, takes over from this one.', 'ropeline' );
+										break;
+									case 'proxy':
+										esc_html_e( 'For WooCommerce stores. Paused: your site seems to be behind a proxy Ropeline doesn\'t know, so all your shoppers look like one address. Trust the proxy on Ropeline\'s Overview, or add it under Trusted proxies below, and this starts working.', 'ropeline' );
+										break;
+									default:
+										esc_html_e( 'For WooCommerce stores. The lock lasts an hour, and shoppers at other addresses carry on as usual. It covers the checkout block, the classic checkout and the page for paying an existing order.', 'ropeline' );
+								}
+								?>
+							</p>
+							<br>
 							<?php $box( 'card_alarm', __( 'Email me when payments start failing in a burst', 'ropeline' ) ); ?>
 							<p class="description">
 								<?php
@@ -1142,7 +1173,15 @@ class Ropeline_Admin {
 								<option value="on" <?php selected( $s['learning'], 'on' ); ?>><?php esc_html_e( 'Always: watch, never block', 'ropeline' ); ?></option>
 								<option value="off" <?php selected( $s['learning'], 'off' ); ?>><?php esc_html_e( 'Off: start blocking now', 'ropeline' ); ?></option>
 							</select>
-							<p class="description"><?php esc_html_e( 'In learning mode Ropeline records what it would stop, without blocking anyone.', 'ropeline' ); ?></p>
+							<p class="description">
+								<?php
+								esc_html_e( 'In learning mode Ropeline records what it would stop, without blocking anyone.', 'ropeline' );
+								if ( Ropeline_Lookback::has_woocommerce() ) {
+									/* translators: %s: number of failed payments */
+									echo ' ' . esc_html( sprintf( __( 'One exception in the first 7 days: if %s payments fail within an hour, card testers are locked out of checkout straight away.', 'ropeline' ), number_format_i18n( Ropeline_Glance::CARD_TESTING ) ) );
+								}
+								?>
+							</p>
 						</td>
 					</tr>
 					<tr>

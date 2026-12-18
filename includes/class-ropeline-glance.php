@@ -40,7 +40,7 @@ class Ropeline_Glance {
 
 	/**
 	 * Counts a failed WooCommerce payment, and emails the owner when CARD_TESTING of them come
-	 * inside an hour on a store whose checkout nothing guards. Card testing tends to start at night,
+	 * inside an hour on a store Ropeline Pro doesn't guard (it sends its own). Card testing tends to start at night,
 	 * when nobody is looking at wp-admin. At most one email a day; once it's sent, failures aren't
 	 * counted again until the next day, so a long attack costs no extra work.
 	 *
@@ -64,7 +64,8 @@ class Ropeline_Glance {
 	}
 
 	/**
-	 * The card-testing email: what's happening, what to do now, and how Ropeline Pro stops it.
+	 * The card-testing email: what's happening, what this plugin is doing about it, what to do now, and
+	 * what Ropeline Pro adds.
 	 *
 	 * @param int $failed Failed payments in the last hour.
 	 * @return bool Whether WordPress sent it.
@@ -78,12 +79,14 @@ class Ropeline_Glance {
 			'',
 			__( 'A burst like this is often card testing: bots trying stolen card numbers on your checkout, one after another. Left alone it can bring chargebacks, card fees and trouble with your payment provider.', 'ropeline' ),
 			'',
+			Ropeline_Checkout_Lock::in_words(),
+			'',
 			__( 'What to do now:', 'ropeline' ),
 			'- ' . __( 'Look at your newest orders. Don\'t ship any that look odd.', 'ropeline' ),
 			'- ' . __( 'Turn on your payment provider\'s fraud rules (in Stripe, that\'s Radar).', 'ropeline' ),
 			'- ' . __( 'Step by step:', 'ropeline' ) . ' https://getropeline.com/card-testing',
 			'',
-			__( 'The free Ropeline plugin guards your login, not your checkout. Ropeline Pro stops card testing at checkout by itself. Try it free for a week, no card:', 'ropeline' ),
+			Ropeline_Lookback::what_pro_adds() . ' ' . __( 'Try it free for a week, no card:', 'ropeline' ),
 			Ropeline_Admin::trial_url(),
 			__( 'Rather not set it up alone? When you start the free week, you can ask the person who builds Ropeline to set it up with you on a screen-share, while those calls last.', 'ropeline' ),
 			'',
@@ -130,7 +133,9 @@ class Ropeline_Glance {
 		if ( self::under_attack() ) {
 			echo '<p style="color:#a3233a"><strong>' . esc_html__( 'A card-testing attack is being held off right now.', 'ropeline' ) . '</strong></p>';
 		} elseif ( Ropeline_Settings::is_learning() ) {
-			echo '<p>' . esc_html__( 'Learning mode: watching and recording, not blocking yet.', 'ropeline' ) . '</p>';
+			echo '<p>' . ( self::locks_in_a_burst()
+				? esc_html__( 'Learning mode: watching and recording. The only thing it blocks yet is card testing, in a burst of failed payments.', 'ropeline' )
+				: esc_html__( 'Learning mode: watching and recording, not blocking yet.', 'ropeline' ) ) . '</p>';
 		}
 		if ( self::card_testing_suspected() ) {
 			printf(
@@ -176,7 +181,16 @@ class Ropeline_Glance {
 	}
 
 	/**
-	 * Whether the failed payments look like card testing on a store whose checkout nothing guards.
+	 * Whether this is a store in its first week that would still lock card testers out of checkout.
+	 *
+	 * @return bool
+	 */
+	public static function locks_in_a_burst() {
+		return class_exists( 'WooCommerce' ) && 'learning' === Ropeline_Checkout_Lock::state();
+	}
+
+	/**
+	 * Whether the failed payments look like card testing on a store Ropeline Pro doesn't guard.
 	 *
 	 * @return bool
 	 */
@@ -195,7 +209,7 @@ class Ropeline_Glance {
 
 	/**
 	 * A red admin bar item while attack mode is on, or while failed payments look like card testing
-	 * on a store nothing guards, so the owner notices on any screen.
+	 * on a store Ropeline Pro doesn't guard, so the owner notices on any screen.
 	 *
 	 * @param WP_Admin_Bar $bar Admin bar.
 	 */
@@ -315,7 +329,7 @@ class Ropeline_Glance {
 					/* translators: %s: time left */
 					__( 'For the first week Ropeline only watches. It starts blocking in %s.', 'ropeline' ),
 					human_time_diff( time(), time() + Ropeline_Settings::learning_seconds_left() )
-				)
+				) . ( self::locks_in_a_burst() ? ' ' . __( 'Card testing is the exception: in a burst of failed payments it locks those addresses out of checkout straight away.', 'ropeline' ) : '' )
 			) . '</p>';
 		}
 		return $result;

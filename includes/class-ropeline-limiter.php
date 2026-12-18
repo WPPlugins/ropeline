@@ -77,10 +77,17 @@ class Ropeline_Limiter {
 			} else {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- An insert only one request can win is the lock itself; nothing to cache.
 				$held = (bool) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $lock, (string) time() ) );
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Reads the lock row itself.
-				if ( ! $held && (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lock ) ) < time() - 10 ) {
-					$wpdb->delete( $wpdb->options, array( 'option_name' => $lock ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Left behind by a request that died.
-					continue;
+				if ( ! $held ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Reads the lock row itself.
+					$since = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lock ) );
+					if ( null === $since ) {
+						continue; // Released a moment ago.
+					}
+					if ( (int) $since < time() - 10 ) {
+						// Left behind by a request that died. Only that one: another request may have the lock by now.
+						$wpdb->delete( $wpdb->options, array( 'option_name' => $lock, 'option_value' => $since ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- As above.
+						continue;
+					}
 				}
 			}
 			if ( ! $held ) {
